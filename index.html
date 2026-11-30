@@ -7150,11 +7150,29 @@ var MesaJ = (function(){
     msg.textContent = (t && t.indexOf("Completado con lo que") < 0 ? t + " " : "") + extra;
     if(!msg.className || msg.className === "msg") msg.className = "msg ok";
   }
+  // 2026-11-30 (pedido de Jorge): el paciente y el DNI quedan «atados» al expediente con el que se
+  // cargaron. Antes, como nunca se pisaba lo escrito, al pasar a OTRO expediente quedaba el paciente
+  // del primero y ya no se autocompletaba (parecía que solo andaba la primera vez). Ahora, si cambia
+  // el N° de expediente, se limpian paciente y DNI del expediente anterior y se vuelven a buscar.
+  function claveExp(v){ var x = partesExp(v); return x ? x.num + "/" + x.rep + "/" + x.anio : ""; }
+  function atar(pre){
+    var k = claveExp((el(pre, "nroExp") || {}).value);
+    ["paciente", "dni"].forEach(function(id){ var x = el(pre, id); if(x && String(x.value||"").trim()) x.dataset.exp = k; });
+  }
+  function soltarSiEsDeOtro(pre){
+    var k = claveExp((el(pre, "nroExp") || {}).value);
+    if(!k) return;
+    ["paciente", "dni"].forEach(function(id){
+      var x = el(pre, id);
+      if(x && x.dataset.exp && x.dataset.exp !== k){ x.value = ""; delete x.dataset.exp; }
+    });
+  }
   window.autocompletarExp = function(pre){
     var tipo = (pre === "a") ? "anteojos" : "audio";
     var nroExp = (el(pre, "nroExp") || {}).value || "";
     var px = partesExp(nroExp);
     if(!px) return Promise.resolve([]);
+    soltarSiEsDeOtro(pre);
     var hechos = [];
     // 1) Resolución en proceso del mismo expediente
     var b = borradorDe(tipo, nroExp);
@@ -7174,6 +7192,7 @@ var MesaJ = (function(){
     // 2) DNI recordado en esta compu
     var pac = (el(pre, "paciente") || {}).value || "";
     if(window.DniPacientes && pac && poner(pre, "dni", window.DniPacientes.buscar(pac))) hechos.push("DNI");
+    atar(pre);
     aviso(pre, hechos);
     // 3) Mesa de Entradas y Registro de órdenes
     var sufId = px.num + "_" + px.rep + "_" + px.anio;
@@ -7186,6 +7205,7 @@ var MesaJ = (function(){
         var dni = window.DniPacientes ? window.DniPacientes.fmt(d.dni) : d.dni;
         if(dni && poner(pre, "dni", dni)){ mas.push("DNI"); try{ window.DniPacientes.recordar((el(pre,"paciente")||{}).value || d.paciente, dni); }catch(e){} }
       });
+      atar(pre);
       aviso(pre, mas);
       return hechos.concat(mas);
     });
@@ -7195,6 +7215,8 @@ var MesaJ = (function(){
     var t = ev.target; if(!t) return;
     if(t.id === "a-nroExp") window.autocompletarExp("a");
     else if(t.id === "b-nroExp") window.autocompletarExp("b");
+    // Paciente o DNI escritos a mano: quedan atados al expediente que está puesto.
+    else if(/^[ab]-(paciente|dni)$/.test(t.id)) atar(t.id.charAt(0));
   });
 })();
 </script>
