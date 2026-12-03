@@ -4313,7 +4313,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = EntConsulta
       var ocGrande = ocs.length
         ? '<div class="rg-oc"><span>Orden de compra N°</span><b>' + ocs.map(esc).join(" / ") + "</b></div>"
         : '<div class="rg-oc vacia"><span>Orden de compra</span><b>' + (anuR ? "❌ anulado" : enTramite ? "🟡 en trámite" : "sin cargar") + "</b></div>";
-      var datos = [r.fechaOC ? "Fecha OC " + esc(r.fechaOC) : "", r.ocOrigen === "mesa" ? "📦 Enviada a Mesa de Entradas" + (r.ocMesaTxt ? " el " + esc(r.ocMesaTxt) + " hs" : "") : r.ocOrigen === "papel" ? "📦 Entregada en mano (papel) a Mesa de Entradas" + (r.ocMesaTxt ? " el " + esc(r.ocMesaTxt) + " hs" : "") : "", (r.anuladas && r.anuladas.length) ? '<span style="color:#b91c1c">OC anulada: ' + r.anuladas.map(esc).join(", ") + "</span>" : ""].filter(Boolean).join('<span class="rg-sep">·</span>');
+      var datos = [r.fechaOC ? "Fecha OC " + esc(r.fechaOC) : "", r.ocOrigen === "mesa" ? "📦 Enviada a Mesa de Entradas" + (r.ocMesaTxt ? " el " + esc(r.ocMesaTxt) + " hs" : "") : r.ocOrigen === "papel" ? "📦 Entregada en mano (papel) a Mesa de Entradas" + (r.ocMesaTxt ? " el " + esc(r.ocMesaTxt) + (/\d:\d/.test(r.ocMesaTxt) ? " hs" : "") : "") : "", (r.anuladas && r.anuladas.length) ? '<span style="color:#b91c1c">OC anulada: ' + r.anuladas.map(esc).join(", ") + "</span>" : ""].filter(Boolean).join('<span class="rg-sep">·</span>');
       var alertas = (r.alertas || []).map(function(a){ return '<div class="rg-warn">⚠️ ' + esc(a) + "</div>"; }).join("");
       var entrega;
       if(r.entregado){
