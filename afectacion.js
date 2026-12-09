@@ -174,8 +174,8 @@
       '<p style="margin:0 0 14pt 0;font-weight:bold;text-decoration:underline;">Presente</p>' +
       '<p style="text-align:justify;text-indent:40mm;margin:0 0 8pt 0;line-height:1.6;">Me dirijo a usted a fin de informar la afectación presupuestaria, en virtud de la compra de ' +
         escH(cantidadTexto(d.cant)) + ' ' + escH(descripcion(d.cant, d.oido)) + ', para el paciente; <b>' + escH(pacienteNota(d.pac)) + '</b>; por el importe de <b>$ ' + importeTxt(d.total) + '</b> (' +
-        escH(letras(d.total)) + ' Pesos con 00/100) a la Jur: 67, U.O: 965, Fin/Fun: 314, Proy: 00, Subp: 00, Progr: 19, A/OB: 01, Part. <b>Ppal.: 200, Subp: ' + SUBPARTIDA +
-        '</b>; – Fuente de financiamiento Nº ' + FUENTE + ' – Recursos Tesoro General de la Provincia – <b>Presupuesto ' + escH(d.presup) + '</b>.</p>' +
+        escH(letras(d.total)) + ' Pesos con 00/100) a la Jurisdicción 67, Unidad de Organización 965- Recursos disponibles con los que cuenta el servicio-Finalidad/Función 314, Programa 19, Act. /Ob. 01 - Partida 200 – <b>Subpartida ' + SUBPARTIDA +
+        '</b> – Fuente de financiamiento Nº ' + FUENTE + ' – Recursos Tesoro General de la Provincia, con cargo al <b>Presupuesto ' + escH(d.presup) + '</b>.-</p>' +
       '<p style="text-align:center;margin:0;">Sin otro motivo saludo atentamente.</p>';
   }
   var FIRMA = '' +
@@ -329,7 +329,7 @@
       '<div class="field"><label>Importe total (automático)</label><input type="text" id="af-total" class="ro" readonly></div>' +
       '<div class="field"><label>Importe en letras (automático)</label><input type="text" id="af-letras" class="ro" readonly></div>' +
     '</div>' +
-    '<div class="af-fijo">Imputación fija: Jur 67 · U.O 965 · Fin/Fun 314 · Progr 19 · A/OB 01 · Part. Ppal. 200 · <b>Subp. ' + SUBPARTIDA + '</b> · <b>Fuente de financiamiento Nº ' + FUENTE + '</b> (Recursos Tesoro General de la Provincia)</div>' +
+    '<div class="af-fijo">Imputación fija: Jurisdicción 67 · U.O. 965 · Fin/Fun 314 · Programa 19 · Act./Ob. 01 · Partida 200 · <b>Subpartida ' + SUBPARTIDA + '</b> · <b>Fuente de financiamiento Nº ' + FUENTE + '</b> (Recursos Tesoro General de la Provincia)</div>' +
     '<button class="btn-preview" id="af-ver">👁️ Ver nota de afectación</button>' +
     '<div class="af-btns">' +
       '<button class="btn-pdf" id="af-word">📄 Descargar Word</button>' +
