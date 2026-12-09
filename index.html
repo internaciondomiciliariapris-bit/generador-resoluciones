@@ -310,7 +310,7 @@ hr{border:none;border-top:1.5px solid #e2e8f0;margin:16px 0 14px}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
-<script src="/comparativo.js"></script><script src="/pase-htc.js"></script><body>
+<script src="/comparativo.js"></script><script src="/pase-htc.js"></script><script src="/afectacion.js"></script><body>
 
 <!-- PANTALLA DE INICIO -->
 <div id="splash">
@@ -2090,6 +2090,7 @@ async function reprocesarLote(fileList){
   }
 
   window.PendientesStore = {
+    listar: function(){ return cache.slice(); },
     guardar: function(reg){
       return authReady.then(function(ok){
         if(!ok || !db) return false;
