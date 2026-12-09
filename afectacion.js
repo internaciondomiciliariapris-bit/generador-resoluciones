@@ -339,26 +339,24 @@
     '<div class="msg" id="af-msg"></div>' +
     '<div class="af-prev" id="af-prev" style="display:none"></div>';
 
-  function mostrarSub(activo) {
-    var div = $("sub-audio-afect"), tab = $("subtab-audio-afect");
-    if (div) div.style.display = activo ? "" : "none";
-    if (tab) tab.classList.toggle("active", !!activo);
-  }
-
   function init() {
-    var panel = $("panel-audio");
-    var subtabs = panel && panel.querySelector(".subtabs");
-    if (!panel || !subtabs || $("sub-audio-afect")) return;
+    var tabs = document.querySelector(".tabs"), cuerpo = document.querySelector(".body");
+    if (!tabs || !cuerpo || $("panel-afect")) return;
     var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
 
+    // Pestaña principal, ubicada justo ANTES de "Pase HTC"
     var tab = document.createElement("div");
-    tab.className = "subtab"; tab.id = "subtab-audio-afect"; tab.textContent = "💰 Nota de afectación";
-    tab.addEventListener("click", function () { window.cambiarSub("audio", "afect"); });
-    subtabs.appendChild(tab);
+    tab.className = "tab"; tab.dataset.tab = "afect"; tab.textContent = "💰 Nota de afectación";
+    tab.addEventListener("click", function () { window.cambiarTab("afect"); });
+    var tabHtc = document.querySelector('.tabs .tab[data-tab="htc"]');
+    var tabCuadro = document.querySelector('.tabs .tab[data-tab="comparativo"]');
+    if (tabHtc) tabs.insertBefore(tab, tabHtc);
+    else if (tabCuadro && tabCuadro.nextSibling) tabs.insertBefore(tab, tabCuadro.nextSibling);
+    else tabs.appendChild(tab);
 
-    var div = document.createElement("div");
-    div.id = "sub-audio-afect"; div.style.display = "none"; div.innerHTML = PANEL_HTML;
-    panel.appendChild(div);
+    var panel = document.createElement("div");
+    panel.id = "panel-afect"; panel.className = "panel"; panel.innerHTML = PANEL_HTML;
+    cuerpo.appendChild(panel);
 
     $("af-fecha").value = hoyISO();
     $("af-presupuesto").value = String(new Date().getFullYear());
@@ -376,20 +374,17 @@
       $(id).addEventListener("change", function () { if ($("af-prev").style.display !== "none") verNota(); });
     });
 
-    // Extiende cambiarSub (index.html) para sumar la tercera subpestaña de Audífonos.
-    var previo = window.cambiarSub;
-    window.cambiarSub = function (tipo, which) {
-      if (tipo === "audio" && which === "afect") {
-        if (typeof previo === "function") previo(tipo, "form");
-        var f = $("sub-audio-form"), tf = $("subtab-audio-form");
-        if (f) f.style.display = "none";
-        if (tf) tf.classList.remove("active");
-        mostrarSub(true);
-        pintarSelector();
-        return;
-      }
-      if (typeof previo === "function") previo(tipo, which);
-      if (tipo === "audio") mostrarSub(false);
+    // Extiende cambiarTab (comparativo.js / pase-htc.js) para mostrar/ocultar este panel.
+    var previo = window.cambiarTab;
+    window.cambiarTab = function (destino) {
+      if (typeof previo === "function") previo(destino);
+      var solapas = document.querySelectorAll(".tabs .tab");
+      for (var i = 0; i < solapas.length; i++) solapas[i].classList.toggle("active", solapas[i].dataset.tab === destino);
+      ["anteojos", "audio", "listado", "comparativo", "htc"].forEach(function (n) {
+        var p = $("panel-" + n); if (p) p.classList.toggle("active", n === destino);
+      });
+      panel.classList.toggle("active", destino === "afect");
+      if (destino === "afect") pintarSelector();
     };
   }
 
