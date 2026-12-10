@@ -2021,7 +2021,8 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
 
   /* ---------- Tirilla para el paciente ---------- */
   function imprimirTirilla(m){
-    var vence = new Date(m.venceMs || K.sumarHabiles(m.ingresoMs, m.plazo || K.PLAZO, feriados).getTime());
+    // Siempre se recalcula con los feriados/asuetos vigentes (y el tiempo devuelto): no se usa la fecha guardada al ingresar.
+    var vence = m.ingresoMs ? new Date(K.situacion(m, feriados).vence) : new Date(m.venceMs || Date.now());
     var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Tirilla</title><style>' +
       '@page{size:auto;margin:0}*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;color:#000;padding:10mm}' +
       '.t{width:95mm;border:1.5px dashed #000;border-radius:6px;padding:9mm 7mm 7mm;margin:0 auto}' +
