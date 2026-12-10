@@ -239,6 +239,11 @@ hr{border:none;border-top:1.5px solid #e2e8f0;margin:16px 0 14px}
 .rg-ru-t td.ing{color:#1a56a0}.rg-ru-t td.egr{color:#15803d}.rg-ru-t td.cur{color:#b45309}.rg-ru-t td.anu{color:#b91c1c}.rg-ru-t td.dev{color:#c2410c}
 .rg-ru-t td.cero{color:#cbd5e1;font-weight:600}
 .rg-ru-t tr.tot td{background:#f8fafc;border-top:2px solid #cbd5e1;border-bottom:0}
+.rg-ru-dev{margin:0;padding:10px 14px;border-top:1px solid #fed7aa;background:#fff7ed}
+.rg-ru-dev.ok{background:#f0fdf4;border-top-color:#bbf7d0;color:#166534;font-size:13px;font-weight:600}
+.rg-ru-dev-t{font-size:13px;font-weight:800;color:#9a3412;margin-bottom:6px}
+.rg-ru-dev-i{background:#fff;border:1px solid #fed7aa;border-left:4px solid #ea580c;border-radius:8px;padding:7px 10px;margin-bottom:6px;font-size:13px;color:#1a2b4a}
+.rg-ru-dev-i .q{color:#64748b;font-size:12px}.rg-ru-dev-i .d{font-size:12.5px;color:#7c2d12;margin-top:2px}
 .rg-ru-pie{font-size:11.5px;color:#64748b;padding:7px 14px;background:#fafbfd;border-top:1px solid #eef2f7}
 .rg-x{flex-shrink:0;width:36px;height:36px;border-radius:10px;border:1.5px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12);color:#fff;font-size:17px;cursor:pointer}
 .rg-x:hover{background:rgba(255,255,255,.25)}
@@ -4676,7 +4681,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = EntConsulta
   /* ===== Resumen por usuario (para Gerencia): lo trabajado en Mesa de Entradas =====
      Ingresos: expedientes cargados por el usuario (incluye los anulados después).
      Egresos: orden de compra ya entregada al paciente (trámite cerrado).
-     Anulados: ingresos anulados / rechazados. Devueltos: veces que se le devolvió por errores de carga.
+     Anulados: ingresos anulados / rechazados. Devueltos: los que están devueltos ahora, sin corregir.
      En curso: ingresados que todavía no egresaron ni se anularon. Se atribuye al usuario que cargó el ingreso. */
   var resMes = "";
   function resumenUsuariosHtml(){
@@ -4694,11 +4699,12 @@ if(typeof module !== "undefined" && module.exports) module.exports = EntConsulta
     var meses = {}; todosM.forEach(function(o){ var k = mesKey(o.d.ingresoMs); if(k) meses[k] = true; });
     var lm = Object.keys(meses).sort().reverse();
     if(resMes && !meses[resMes]) resMes = "";
-    var porU = {}, tot = { ing: 0, egr: 0, anu: 0, dev: 0, cur: 0 };
+    var porU = {}, tot = { ing: 0, egr: 0, anu: 0, dev: 0, cur: 0 }, devs = [];
     todosM.forEach(function(o){
       var m = o.d; if(resMes && mesKey(m.ingresoMs) !== resMes) return;
       var u = m.usuario || "?", f = porU[u] || (porU[u] = { n: m.usuarioNombre || m.usuario || "Sin usuario", ing: 0, egr: 0, anu: 0, dev: 0, cur: 0 });
-      var dev = Number(m.devoluciones) || (m.estado === "devuelto" || m.devueltoTxt || m.reenviadoTxt ? 1 : 0);
+      var dev = !m.anulado && m.estado === "devuelto" && !m.devueltoOrigenMs ? 1 : 0;   // devuelto AHORA (sin corregir todavía)
+      if(dev) devs.push(m);
       f.ing++; f.dev += dev; tot.ing++; tot.dev += dev;
       if(m.anulado){ f.anu++; tot.anu++; }
       else if(egresado(m)){ f.egr++; tot.egr++; }
@@ -4709,13 +4715,20 @@ if(typeof module !== "undefined" && module.exports) module.exports = EntConsulta
     var fila = function(f, total){
       return "<tr" + (total ? ' class="tot"' : "") + "><td class=\"nom\">" + (total ? "Total" : "👤 " + esc(f.n)) + "</td>" + td(f.ing, "ing") + td(f.egr, "egr") + td(f.cur, "cur") + td(f.anu, "anu") + td(f.dev, "dev") + "</tr>";
     };
+    devs.sort(function(a, b){ return (a.devueltoMs || 0) - (b.devueltoMs || 0); });
+    var listaDev = devs.length
+      ? '<div class="rg-ru-dev"><div class="rg-ru-dev-t">↩️ Devueltos pendientes de corregir (' + devs.length + ")</div>" + devs.map(function(m){
+          return '<div class="rg-ru-dev-i"><div><b>' + esc(m.paciente || "") + "</b> · " + esc(m.nroExp || "") + ' <span class="q">👤 ' + esc(m.usuarioNombre || m.usuario || "") + (m.tomadoN ? " · tomado por " + esc(m.tomadoN) : "") + "</span></div>" +
+            '<div class="d">Devuelto' + (m.devueltoTxt ? " el " + esc(m.devueltoTxt) + " hs" : "") + (m.devueltoMotivo ? ": " + esc(m.devueltoMotivo) : "") + "</div></div>";
+        }).join("") + "</div>"
+      : '<div class="rg-ru-dev ok">✅ No hay expedientes devueltos pendientes de corregir.</div>';
     var sel = '<select onchange="EntUI.resMes(this.value)" title="Período (por fecha de ingreso)"><option value="">Todo el período</option>' +
       lm.map(function(k){ return '<option value="' + k + '"' + (k === resMes ? " selected" : "") + ">" + mesTxt(k) + "</option>"; }).join("") + "</select>";
     return '<div class="rg-ru"><div class="rg-ru-cab"><div><b>📊 Resumen por usuario</b><span>Mesa de Entradas · lo trabajado por cada usuario</span></div>' + sel + "</div>" +
-      (filas.length ? '<div class="rg-ru-tw"><table class="rg-ru-t"><thead><tr><th>Usuario</th><th title="Expedientes cargados">Ingresos</th><th title="OC entregada al paciente">Egresos</th><th title="Ingresados, todavía sin entregar">En curso</th><th title="Ingresos anulados / rechazados">Anulados</th><th title="Devueltos por errores de carga">Devueltos</th></tr></thead><tbody>' +
+      (filas.length ? '<div class="rg-ru-tw"><table class="rg-ru-t"><thead><tr><th>Usuario</th><th title="Expedientes cargados">Ingresos</th><th title="OC entregada al paciente">Egresos</th><th title="Ingresados, todavía sin entregar">En curso</th><th title="Ingresos anulados / rechazados">Anulados</th><th title="Devueltos ahora, pendientes de corregir">Devueltos</th></tr></thead><tbody>' +
         filas.map(function(f){ return fila(f); }).join("") + (filas.length > 1 ? fila(tot, true) : "") + "</tbody></table></div>"
-        : '<div class="rg-vacio">Sin ingresos en ' + esc(mesTxt(resMes)) + ".</div>") +
-      '<div class="rg-ru-pie">Ingresos = expedientes cargados · Egresos = OC entregada al paciente · Devueltos = veces que se devolvió por errores de carga.</div></div>';
+        : '<div class="rg-vacio">Sin ingresos en ' + esc(mesTxt(resMes)) + ".</div>") + listaDev +
+      '<div class="rg-ru-pie">Ingresos = expedientes cargados · Egresos = OC entregada al paciente · Devueltos = devueltos ahora, todavía sin corregir (los ya corregidos y reenviados no se cuentan).</div></div>';
   }
   UI.resMes = function(v){ resMes = v || ""; UI.render(); };
   window.EntUI = UI;
