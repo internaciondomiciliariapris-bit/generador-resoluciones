@@ -226,6 +226,20 @@ hr{border:none;border-top:1.5px solid #e2e8f0;margin:16px 0 14px}
 .rg-kicker{font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;opacity:.85}
 .rg-title{font-size:21px;font-weight:800;line-height:1.2;margin-top:2px}
 .rg-sub{font-size:13px;font-weight:600;opacity:.9;margin-top:5px}
+.rg-ru{margin:14px 2px 4px;border:1.5px solid #dbe3ef;border-radius:12px;overflow:hidden;background:#fff}
+.rg-ru-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#f1f5fb;border-bottom:1px solid #dbe3ef}
+.rg-ru-cab b{font-size:15px;color:#14284b;display:block}.rg-ru-cab span{font-size:12px;color:#64748b}
+.rg-ru-cab select{padding:6px 9px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff}
+.rg-ru-tw{overflow-x:auto}
+.rg-ru-t{width:100%;border-collapse:collapse;font-size:13.5px}
+.rg-ru-t th{background:#14284b;color:#fff;font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;padding:8px 10px;text-align:center;font-weight:700}
+.rg-ru-t th:first-child{text-align:left}
+.rg-ru-t td{padding:8px 10px;border-bottom:1px solid #eef2f7;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+.rg-ru-t td.nom{text-align:left;font-weight:700;color:#1a2b4a}
+.rg-ru-t td.ing{color:#1a56a0}.rg-ru-t td.egr{color:#15803d}.rg-ru-t td.cur{color:#b45309}.rg-ru-t td.anu{color:#b91c1c}.rg-ru-t td.dev{color:#c2410c}
+.rg-ru-t td.cero{color:#cbd5e1;font-weight:600}
+.rg-ru-t tr.tot td{background:#f8fafc;border-top:2px solid #cbd5e1;border-bottom:0}
+.rg-ru-pie{font-size:11.5px;color:#64748b;padding:7px 14px;background:#fafbfd;border-top:1px solid #eef2f7}
 .rg-x{flex-shrink:0;width:36px;height:36px;border-radius:10px;border:1.5px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12);color:#fff;font-size:17px;cursor:pointer}
 .rg-x:hover{background:rgba(255,255,255,.25)}
 .rg-search{display:flex;gap:8px;align-items:center;padding:9px 26px;border-bottom:1px solid #e2e8f0;background:#f8fafc;position:relative}
@@ -4285,7 +4299,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = EntConsulta
       var q = (($("ent-q") || {}).value || "").trim();
       if(q.length < 2){
         sub.textContent = cache.length + " paciente(s) en el registro";
-        cont.innerHTML = '<div class="rg-vacio">Escribí el apellido y nombre, el N° de expediente o el N° de orden de compra.<br><span>Ejemplos: <b>uraga</b> · <b>8871/410</b> · <b>OC20552</b> · <b>oc 20.552</b> · <b>expte 8871</b></span></div>';
+        cont.innerHTML = '<div class="rg-vacio">Escribí el apellido y nombre, el N° de expediente o el N° de orden de compra.<br><span>Ejemplos: <b>uraga</b> · <b>8871/410</b> · <b>OC20552</b> · <b>oc 20.552</b> · <b>expte 8871</b></span></div>' + resumenUsuariosHtml();
         return;
       }
       var lista = UI.filtrar();
@@ -4659,6 +4673,51 @@ if(typeof module !== "undefined" && module.exports) module.exports = EntConsulta
       if(msg){ msg.className = "msg ok"; msg.textContent = "🗑️ Se eliminaron " + n + " paciente(s)."; }
     }
   };
+  /* ===== Resumen por usuario (para Gerencia): lo trabajado en Mesa de Entradas =====
+     Ingresos: expedientes cargados por el usuario (incluye los anulados después).
+     Egresos: orden de compra ya entregada al paciente (trámite cerrado).
+     Anulados: ingresos anulados / rechazados. Devueltos: veces que se le devolvió por errores de carga.
+     En curso: ingresados que todavía no egresaron ni se anularon. Se atribuye al usuario que cargó el ingreso. */
+  var resMes = "";
+  function resumenUsuariosHtml(){
+    var todosM = mesaVivos.concat(mesaAnulados);
+    if(!todosM.length) return "";
+    var entReg = {};
+    cache.forEach(function(r){ if(r.entregado && r.num && r.cod){ var k = C.clave(r.num, r.cod); entReg[k + "|" + (r.anio || "")] = true; entReg[k + "|"] = true; } });
+    var egresado = function(m){
+      if(m.estado === "entregado") return true;
+      var k = C.clave(m.num, m.cod); return !!(k && (entReg[k + "|" + (m.anio || "")] || entReg[k + "|"]));
+    };
+    var mesKey = function(ms){ if(!ms) return ""; var d = new Date(ms); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+    var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+    var mesTxt = function(k){ var p = k.split("-"); return MESES[+p[1] - 1] + " " + p[0]; };
+    var meses = {}; todosM.forEach(function(o){ var k = mesKey(o.d.ingresoMs); if(k) meses[k] = true; });
+    var lm = Object.keys(meses).sort().reverse();
+    if(resMes && !meses[resMes]) resMes = "";
+    var porU = {}, tot = { ing: 0, egr: 0, anu: 0, dev: 0, cur: 0 };
+    todosM.forEach(function(o){
+      var m = o.d; if(resMes && mesKey(m.ingresoMs) !== resMes) return;
+      var u = m.usuario || "?", f = porU[u] || (porU[u] = { n: m.usuarioNombre || m.usuario || "Sin usuario", ing: 0, egr: 0, anu: 0, dev: 0, cur: 0 });
+      var dev = Number(m.devoluciones) || (m.estado === "devuelto" || m.devueltoTxt || m.reenviadoTxt ? 1 : 0);
+      f.ing++; f.dev += dev; tot.ing++; tot.dev += dev;
+      if(m.anulado){ f.anu++; tot.anu++; }
+      else if(egresado(m)){ f.egr++; tot.egr++; }
+      else { f.cur++; tot.cur++; }
+    });
+    var filas = Object.keys(porU).map(function(u){ return porU[u]; }).sort(function(a, b){ return b.ing - a.ing || String(a.n).localeCompare(String(b.n), "es"); });
+    var td = function(v, cls){ return '<td class="' + (cls || "") + (v ? "" : " cero") + '">' + v + "</td>"; };
+    var fila = function(f, total){
+      return "<tr" + (total ? ' class="tot"' : "") + "><td class=\"nom\">" + (total ? "Total" : "👤 " + esc(f.n)) + "</td>" + td(f.ing, "ing") + td(f.egr, "egr") + td(f.cur, "cur") + td(f.anu, "anu") + td(f.dev, "dev") + "</tr>";
+    };
+    var sel = '<select onchange="EntUI.resMes(this.value)" title="Período (por fecha de ingreso)"><option value="">Todo el período</option>' +
+      lm.map(function(k){ return '<option value="' + k + '"' + (k === resMes ? " selected" : "") + ">" + mesTxt(k) + "</option>"; }).join("") + "</select>";
+    return '<div class="rg-ru"><div class="rg-ru-cab"><div><b>📊 Resumen por usuario</b><span>Mesa de Entradas · lo trabajado por cada usuario</span></div>' + sel + "</div>" +
+      (filas.length ? '<div class="rg-ru-tw"><table class="rg-ru-t"><thead><tr><th>Usuario</th><th title="Expedientes cargados">Ingresos</th><th title="OC entregada al paciente">Egresos</th><th title="Ingresados, todavía sin entregar">En curso</th><th title="Ingresos anulados / rechazados">Anulados</th><th title="Devueltos por errores de carga">Devueltos</th></tr></thead><tbody>' +
+        filas.map(function(f){ return fila(f); }).join("") + (filas.length > 1 ? fila(tot, true) : "") + "</tbody></table></div>"
+        : '<div class="rg-vacio">Sin ingresos en ' + esc(mesTxt(resMes)) + ".</div>") +
+      '<div class="rg-ru-pie">Ingresos = expedientes cargados · Egresos = OC entregada al paciente · Devueltos = veces que se devolvió por errores de carga.</div></div>';
+  }
+  UI.resMes = function(v){ resMes = v || ""; UI.render(); };
   window.EntUI = UI;
 
   /* Desbloquea la reimpresión de la documentación en Mesa de Entradas (una vez más). */
