@@ -7344,6 +7344,13 @@ var MesaJ = (function(){
       return hechos.concat(mas);
     });
   };
+  // 2026-12-11: también al abrir la página (el formulario puede volver solo, sin tocar el N° de
+  // expediente) y al entrar al casillero del paciente: así siempre se cruza con Mesa de Entradas.
+  function cruzarAmbos(){ ["a", "b"].forEach(function(pre){ try{ window.autocompletarExp(pre); }catch(_){ } }); }
+  setTimeout(cruzarAmbos, 2500); setTimeout(cruzarAmbos, 7000);
+  document.addEventListener("focusin", function(ev){
+    var t = ev.target; if(t && /^[ab]-paciente$/.test(t.id)) window.autocompletarExp(t.id.charAt(0));
+  });
   // Al salir del casillero del N° de expediente
   document.addEventListener("change", function(ev){
     var t = ev.target; if(!t) return;
