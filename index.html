@@ -7303,6 +7303,23 @@ var MesaJ = (function(){
     return Promise.all([leerDoc("genres_registro_oc", "r_" + sufId), leerDoc("genres_mesa", "m_" + sufId)]).then(function(r){
       if(!mismoExp((el(pre, "nroExp") || {}).value, nroExp)) return hechos; // cambió el expediente mientras leía
       var mas = [];
+      // 2026-12-11 (pedido de Jorge): Mesa de Entradas manda en el nombre. Si en Mesa está el nombre
+      // COMPLETO y acá quedó uno incompleto (de un borrador o del registro, ej. «DIAZ MONICA» →
+      // «DIAZ MONICA BEATRIZ»), se reemplaza. Si son nombres distintos (no contiene las mismas
+      // palabras) no se pisa: se avisa para revisar el N° de expediente.
+      var me = r[1], xp = el(pre, "paciente");
+      if(me && !me.anulado && xp && String(me.paciente || "").trim()){
+        var pal = function(t){ return String(t || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z\u00d1 ]/g, " ").split(/\s+/).filter(Boolean); };
+        var act = pal(xp.value), mes = pal(me.paciente), nomMesa = String(me.paciente).trim().toUpperCase();
+        var contenido = act.every(function(w){ return mes.indexOf(w) >= 0; });
+        if(act.length && contenido && mes.length > act.length){
+          xp.value = nomMesa; mas.push("nombre completo desde Mesa de Entradas");
+          var xd = el(pre, "dni"); if(xd && window.DniPacientes){ var d0 = window.DniPacientes.buscar(nomMesa); if(d0 && !String(xd.value || "").trim()) xd.value = d0; }
+        } else if(act.length && !contenido){
+          var msgEl = el(pre, "msg");
+          if(msgEl){ msgEl.className = "msg er"; msgEl.textContent = "⚠️ En Mesa de Entradas este expediente figura a nombre de " + nomMesa + " y acá dice " + String(xp.value).trim().toUpperCase() + ". Revisá el N° de expediente o el nombre."; }
+        }
+      }
       r.forEach(function(d){
         if(!d) return;
         if(poner(pre, "paciente", d.paciente)) mas.push("paciente");
