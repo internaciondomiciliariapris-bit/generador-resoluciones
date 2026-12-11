@@ -7300,7 +7300,20 @@ var MesaJ = (function(){
     aviso(pre, hechos);
     // 3) Mesa de Entradas y Registro de órdenes
     var sufId = px.num + "_" + px.rep + "_" + px.anio;
-    return Promise.all([leerDoc("genres_registro_oc", "r_" + sufId), leerDoc("genres_mesa", "m_" + sufId)]).then(function(r){
+    // Mesa: por id y, si no aparece así, buscando por N° de expediente (el id puede variar según cómo se cargó).
+    var mesaPorNum = function(){
+      try{
+        return firebase.firestore().collection("genres_mesa").where("num", "==", px.num).get().then(function(q){
+          var c = q.docs.map(function(d){ return d.data(); }).filter(function(x){
+            return !x.anulado && String(parseInt(x.cod, 10)) === px.rep && (!x.anio || String(x.anio) === px.anio);
+          });
+          c.sort(function(a, b){ return (b.ingresoMs || 0) - (a.ingresoMs || 0); });
+          return c[0] || null;
+        }).catch(function(){ return null; });
+      }catch(e){ return Promise.resolve(null); }
+    };
+    var leerMesa = leerDoc("genres_mesa", "m_" + sufId).then(function(d){ return (d && !d.anulado) ? d : mesaPorNum(); });
+    return Promise.all([leerDoc("genres_registro_oc", "r_" + sufId), leerMesa]).then(function(r){
       if(!mismoExp((el(pre, "nroExp") || {}).value, nroExp)) return hechos; // cambió el expediente mientras leía
       var mas = [];
       // 2026-12-11 (pedido de Jorge): Mesa de Entradas manda en el nombre. Si en Mesa está el nombre
