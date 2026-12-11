@@ -791,6 +791,10 @@ function fijarDirectoraAc(v){try{localStorage.setItem("res_directoraAc",v?"1":"0
 function setInstr(pre,p){["fsSolicitud","fsPresupuesto","fsJuridico","fsCuadro","cuit","dni"].forEach(id=>{const x=document.getElementById(pre+"-"+id);if(x)x.value=(p&&p[id])||"";});const d=document.getElementById(pre+"-directoraAc");if(d)d.checked=directoraAcActual();rellenarCuit(pre,pre==="a"?FIRMA_ANTEOJOS:(p&&(p.ganadora||p.firmaGanadora)));rellenarDni(pre);}
 // Personas en contexto de encierro (internos): el DNI NO se pide, NO se imprime y NO se guarda.
 function sinDniPaciente(n){const t=String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();return /CONTEXTO\s+DE\s+ENCIERRO|PRIVAD[OA]S?\s+DE\s+(LA\s+)?LIBERTAD/.test(t);}
+/* 2026-12-11: el paciente va como «APELLIDO(S), NOMBRE(S)». Arregla los espacios de la coma; con dos
+   palabras pone la coma solo; con tres o más no se puede adivinar cuántos apellidos son → devuelve null. */
+function pacienteConComa(n){let t=String(n||"").trim().replace(/\s+/g," ");if(!t||sinDniPaciente(t))return t;if(t.indexOf(",")>=0)return t.replace(/\s*,\s*/,", ").replace(/,\s*$/,"");const w=t.split(" ");return w.length===2?w[0]+", "+w[1]:(w.length<2?t:null);}
+function chequearComa(pre,msgEl){const x=document.getElementById(pre+"-paciente");const c=pacienteConComa(x.value);if(c===null){msgEl.className="msg er";msgEl.textContent="Poné la coma después del apellido: APELLIDO(S), NOMBRE(S) — ej. GARCIA LOPEZ, JUAN CARLOS.";x.focus();return null;}if(c!==x.value){x.value=c;}return c;}
 function faltaInstr(d){const f=[];if(!d.fsSolicitud)f.push("foja de la solicitud");if(!d.fsPresupuesto)f.push("foja del presupuesto");if(!d.fsJuridico)f.push("foja del dictamen jurídico");if(d.fsCuadro!==undefined&&!d.fsCuadro)f.push("foja del cuadro comparativo");if(!d.cuit)f.push("CUIT de la firma");if(!d.dni&&!sinDniPaciente(d.paciente))f.push("DNI del paciente");return f;}
 function faltaControles(pre){return CONTROLES_RES.filter(c=>{const x=document.getElementById(pre+"-c-"+c[0]);return !(x&&x.checked);}).map(c=>c[1]);}
 function iniciarInstr(){["a","b"].forEach(pre=>{const box=document.getElementById(pre+"-instr");if(box&&!box.innerHTML)box.innerHTML=htmlInstr(pre);});rellenarCuit("a",FIRMA_ANTEOJOS);rellenarCuit("b","");fijarDirectoraAc(directoraAcActual());document.addEventListener("change",ev=>{const t=ev.target;if(!t)return;if(t.id==="a-directoraAc"||t.id==="b-directoraAc"){fijarDirectoraAc(t.checked);return;}if(t.id==="a-cuit"||t.id==="b-cuit"){if(t.value.trim())recordarCuit("",t.value.trim());return;}if(t.name==="ganadora"&&t.closest&&t.closest("#panel-audio")){const c=document.getElementById("b-cuit");if(c)c.value=cuitDeFirma(t.value)||c.value||cuitPorDefecto(t.value);}});}
@@ -950,6 +954,7 @@ function mostrarPrevia(tipo){
     payload.fecha=e("a-fecha").value.trim();
     payload.nroRes=e("a-nroRes").value.trim();
     payload.nroExp=e("a-nroExp").value.trim();
+    if(e("a-paciente").value.trim()&&chequearComa("a",msgEl)===null)return;
     payload.paciente=e("a-paciente").value.trim();
     const _pi=parseInsumoAnteojos(e("a-insumo").value);
     payload.cantidad=String(_pi.cant);
@@ -966,6 +971,7 @@ function mostrarPrevia(tipo){
     payload.fecha=e("b-fecha").value.trim();
     payload.nroRes=e("b-nroRes").value.trim();
     payload.nroExp=e("b-nroExp").value.trim();
+    if(e("b-paciente").value.trim()&&chequearComa("b",msgEl)===null)return;
     payload.paciente=e("b-paciente").value.trim();
     const filasChk=[...document.querySelectorAll('#panel-audio .empresa-row')].filter(r=>r.querySelector('.emp-cb')?.checked);
     const ganadora=document.querySelector('#panel-audio input[name="ganadora"]:checked')?.value||"";
@@ -7326,7 +7332,14 @@ var MesaJ = (function(){
         var act = pal(xp.value), mes = pal(me.paciente), nomMesa = String(me.paciente).trim().toUpperCase();
         var contenido = act.every(function(w){ return mes.indexOf(w) >= 0; });
         if(act.length && contenido && mes.length > act.length){
-          xp.value = nomMesa; mas.push("nombre completo desde Mesa de Entradas");
+          // Respeta la coma: si acá ya estaba «APELLIDO(S), …», la coma va después de esos mismos apellidos.
+          var nuevo = nomMesa;
+          if(nomMesa.indexOf(",") < 0){
+            var ape = String(xp.value).indexOf(",") >= 0 ? pal(String(xp.value).split(",")[0]).length : 0;
+            var wm = nomMesa.split(/\s+/);
+            if(ape && ape < wm.length) nuevo = wm.slice(0, ape).join(" ") + ", " + wm.slice(ape).join(" ");
+          } else nuevo = nomMesa.replace(/\s*,\s*/, ", ");
+          xp.value = nuevo; mas.push("nombre completo desde Mesa de Entradas" + (nuevo.indexOf(",") < 0 ? " (poné la coma después del apellido)" : ""));
           var xd = el(pre, "dni"); if(xd && window.DniPacientes){ var d0 = window.DniPacientes.buscar(nomMesa); if(d0 && !String(xd.value || "").trim()) xd.value = d0; }
         } else if(act.length && !contenido){
           var msgEl = el(pre, "msg");
