@@ -5625,10 +5625,34 @@ var MesaCal = (function(){
     if(m.estado === "devuelto" && m.devueltoMs) p += habilesEntre(m.devueltoMs, ahoraMs || Date.now(), lista);
     return p;
   }
+  /* Turnos de entrega fijos por el receso (confirmado 11/12/2026):
+     · ingresos del 18/12/2026 al 03/01/2027 → turno el viernes 08/01/2027;
+     · ingresos desde el lunes 04/01/2027 → turno el 15/02/2027 (o después, si el plazo normal da más tarde).
+     Si estuvo devuelto a mesa, los días devueltos se suman a esa fecha. */
+  var RECESO = [
+    { desde: "2026-12-18", hasta: "2027-01-03", turno: "2027-01-08", fijo: true },
+    { desde: "2027-01-04", hasta: "9999-12-31", turno: "2027-02-15", fijo: false }
+  ];
+  function venceConReceso(ingresoMs, normal, pausa, lista){
+    var k = iso(dia(ingresoMs));
+    for(var i = 0; i < RECESO.length; i++){
+      var r = RECESO[i]; if(k < r.desde || k > r.hasta) continue;
+      var p = r.turno.split("-"), t = new Date(+p[0], +p[1] - 1, +p[2]);
+      if(pausa) t = sumarHabiles(t.getTime(), pausa, lista);
+      return (r.fijo || t > normal) ? t : normal;
+    }
+    return normal;
+  }
   function situacion(m, lista, ahoraMs){
-    var plazo = m.plazo || PLAZO, pausa = pausaDe(m, lista, ahoraMs);
-    var trans = Math.max(0, habilesEntre(m.ingresoMs, ahoraMs || Date.now(), lista) - pausa);
-    return { transcurridos: trans, restantes: plazo - trans, plazo: plazo, vence: sumarHabiles(m.ingresoMs, plazo + pausa, lista),
+    var plazo = m.plazo || PLAZO, pausa = pausaDe(m, lista, ahoraMs), hoy = ahoraMs || Date.now();
+    var trans = Math.max(0, habilesEntre(m.ingresoMs, hoy, lista) - pausa);
+    var normal = sumarHabiles(m.ingresoMs, plazo + pausa, lista), vence = venceConReceso(m.ingresoMs, normal, pausa, lista);
+    if(vence.getTime() !== normal.getTime()){
+      var rest = dia(hoy) <= vence ? habilesEntre(hoy, vence.getTime(), lista) : -habilesEntre(vence.getTime(), hoy, lista);
+      return { transcurridos: trans, restantes: rest, plazo: trans + rest, vence: vence, receso: true,
+               pausa: pausa, detenido: m.estado === "devuelto" };
+    }
+    return { transcurridos: trans, restantes: plazo - trans, plazo: plazo, vence: normal,
              pausa: pausa, detenido: m.estado === "devuelto" };
   }
   function dh(n){ return n === 1 ? "1 día hábil" : n + " días hábiles"; }
@@ -7184,7 +7208,7 @@ var MesaJ = (function(){
       '<div class="r">Paciente: <b>' + esc(m.paciente) + "</b></div>" +
       '<div class="r">Expediente N°: <b>' + esc(m.nroExp) + "</b></div>" +
       '<div class="r">Fecha de ingreso: <b>' + esc(m.ingresoTxt) + " hs</b></div>" +
-      '<div class="v"><div>Plazo: ' + (m.plazo || K.PLAZO) + " días hábiles. Puede volver a retirar su orden de compra a partir del</div><b>" + esc(K.fmtLargo(vence)) + "</b></div>" +
+      '<div class="v"><div>' + (m.ingresoMs && K.situacion(m, feriados).receso ? "Turno de entrega por receso administrativo. " : "Plazo: " + (m.plazo || K.PLAZO) + " días hábiles. ") + "Puede volver a retirar su orden de compra a partir del</div><b>" + esc(K.fmtLargo(vence)) + "</b></div>" +
       (m.hipoacusia === "sin_intervencion" ? '<div class="n" style="border:1px solid #000;padding:2mm;margin-bottom:2mm">Su expediente se envía primero a la <b>referente del Programa de Hipoacusia</b> para su intervención. Por eso el plazo es de ' + (m.plazo || 15) + " días hábiles.</div>" : "") +
       '<div class="n">Presentarse en <b>Mesa de Entradas del PRIS</b> con su <b>DNI</b> y esta tirilla. Con la orden de compra se dirige al proveedor.</div>' +
       '<div class="f">Atendido por: ' + esc(m.usuarioNombre || "Gerencia") + "</div>" +
