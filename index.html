@@ -5783,8 +5783,15 @@ var ExtraerExp = (function(){
         pintar();
       }
       // ¿Es el expediente correcto? (la carátula de SIGEDIG trae el número)
-      var car = sinT(st.pags[0] ? st.pags[0].texto : "").replace(/\s+/g, " "), num = (car.match(/ANO\s+(\d{1,6})\s+CAUSANTE/) || [])[1];
-      st.aviso = (m && m.num && num && String(parseInt(num, 10)) !== String(parseInt(m.num, 10))) ?
+      // 2026-12-11: la carátula nueva de SIGEDIG pone los rótulos arriba (N° EXPEDIENTE · SECCIÓN · LETRA · AÑO)
+      // y el texto queda «… AÑO 2026 CAUSANTE»: antes se tomaba el AÑO como si fuera el N° de expediente.
+      // Ahora: si el número que se carga está en la carátula, no hay aviso; si no, se busca el N° en los dos formatos.
+      var car = sinT(st.pags[0] ? st.pags[0].texto : "").replace(/\s+/g, " ");
+      var nCarga = m && m.num ? String(parseInt(m.num, 10)) : "";
+      var estaEnCaratula = nCarga && new RegExp("(^|[^0-9])0*" + nCarga + "([^0-9]|$)").test(car);
+      var num = (car.match(/EXPEDIENTE\s*:?\s*(\d{1,6})\b/) || [])[1] || (car.match(/ANO\s+(\d{1,6})\s+CAUSANTE/) || [])[1];
+      if(num && /^(19|20)\d\d$/.test(num)) num = "";   // es el año, no el N° de expediente
+      st.aviso = (nCarga && num && !estaEnCaratula && String(parseInt(num, 10)) !== nCarga) ?
         "⚠️ Ojo: este PDF parece ser del expediente <b>" + esc(num) + "</b> y estás cargando el <b>" + esc(m.nroExp) + "</b>. Revisá que sea el correcto." : "";
       // Hojas que son solo foto: OCR (solo las primeras, que es donde están DNI y receta)
       var sinTexto = st.pags.filter(function(p){ return p.n >= 3 && p.n <= MAX_OCR_PAG && sinT(p.texto).replace(/[^A-Z0-9]/g, "").length < 40; });
