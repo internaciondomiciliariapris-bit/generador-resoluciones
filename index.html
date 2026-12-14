@@ -7132,6 +7132,7 @@ var MesaJ = (function(){
       var on = u.activo !== false;
       return '<div class="mj-u' + (on ? "" : " off") + '"><div class="mj-u-txt"><b>👤 ' + esc(u.nombre || u._id) + "</b><br><span>Usuario: <b>" + esc(u._id) + "</b>" + (on ? "" : " · desactivado") + (u.creadoTxt ? " · creado el " + esc(u.creadoTxt) : "") + "</span></div>" +
         '<button type="button" class="mj-btn mj-gris" data-mju="clave" data-id="' + esc(u._id) + '">🔑 Nueva contraseña</button>' +
+        '<button type="button" class="mj-btn ' + (u.desbloqueoDevueltos ? "mj-rojo" : "mj-verde") + '" data-mju="desbloqueo" data-id="' + esc(u._id) + '" title="Si tiene expedientes devueltos sin corregir, no puede ingresar nuevos hasta resolverlos. Desde acá se lo habilita igual.">' + (u.desbloqueoDevueltos ? "🔒 Volver a bloquear por devueltos" : "🔓 Desbloquear ingresos con devueltos") + "</button>" +
         '<button type="button" class="mj-btn ' + (on ? "mj-rojo" : "mj-verde") + '" data-mju="activo" data-id="' + esc(u._id) + '">' + (on ? "⛔ Desactivar" : "✅ Activar") + "</button>" +
         '<button type="button" class="mj-btn mj-rojo" data-mju="borrar" data-id="' + esc(u._id) + '" title="Eliminar usuario">🗑️</button></div>';
     }).join("");
@@ -7158,6 +7159,11 @@ var MesaJ = (function(){
         if(pw.length < 4){ alert("La contraseña debe tener al menos 4 caracteres."); return; }
         await db.collection(COL_U).doc(id).set({ hash: await hashClave(id + "|" + pw) }, { merge: true });
         msgU("ok", "🔑 Contraseña cambiada para " + (u.nombre || id) + ". Tiene que volver a ingresar.");
+      } else if(acc === "desbloqueo"){
+        var nuevo = !u.desbloqueoDevueltos;
+        if(!confirm(nuevo ? "¿Desbloquear a " + (u.nombre || id) + "?\nVa a poder ingresar expedientes nuevos aunque tenga devueltos sin corregir." : "¿Volver a bloquear a " + (u.nombre || id) + "?\nNo va a poder ingresar expedientes nuevos mientras tenga devueltos sin corregir.")) return;
+        await db.collection(COL_U).doc(id).set({ desbloqueoDevueltos: nuevo, desbloqueoTxt: ahora().fecha }, { merge: true });
+        msgU("ok", nuevo ? "🔓 " + (u.nombre || id) + " puede volver a ingresar expedientes." : "🔒 " + (u.nombre || id) + " vuelve a estar bloqueado mientras tenga devueltos.");
       } else if(acc === "activo"){
         await db.collection(COL_U).doc(id).set({ activo: u.activo === false }, { merge: true });
       } else if(acc === "borrar"){

@@ -1991,27 +1991,34 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
   function devueltosPendientesDe(u){
     return mesa.filter(function(m){ return m.estado === "devuelto" && !m.devueltoOrigenMs && !m.anulado && m.usuario === u.u; });
   }
-  function bloqueadoPorDevueltos(){
+  // Gerencia puede desbloquearlo desde «Usuarios de mesa» (campo desbloqueoDevueltos del usuario).
+  async function bloqueadoPorDevueltos(){
     if(!usuario) return null;
     var nom = C.normNombre(usuario.n || usuario.u || "");
     var aplica = BLOQUEO_POR_DEVUELTOS.some(function(x){ return C.normNombre(x) === nom; });
     if(!aplica) return null;
     var d = devueltosPendientesDe(usuario);
-    return d.length ? d : null;
+    if(!d.length) return null;
+    try{
+      var snap = await db.collection(COL_U).doc(usuario.u).get();
+      if(snap.exists && snap.data().desbloqueoDevueltos === true) return null;
+    }catch(_){ /* sin conexión: queda bloqueado */ }
+    return d;
   }
   function ventanaBloqueoDevueltos(d){
     abrirVentana("rojo", "⛔", "No podés ingresar expedientes nuevos", "Primero corregí los expedientes que Jorge te devolvió.",
       "Tenés <b>" + d.length + " expediente(s) devuelto(s)</b> sin corregir:<ul>" +
       d.map(function(m){ return "<li><b>" + esc(m.nroExp || "") + " — " + esc(m.paciente || "") + "</b><br>Jorge pidió: <b>" + esc(m.devueltoMotivo || "") + "</b>" +
         (esDevHipo(m) ? "<br>👉 Giralo en SIGEDIG al <b>Programa de Hipoacusia</b> (no a Jorge) y tocá <b>«🎧 Girado a Hipoacusia»</b>." : "<br>👉 Corregilo y tocá <b>«✅ Corregido, reenviar a Jorge»</b>.") + "</li>"; }).join("") + "</ul>" +
-      '<div style="margin-top:10px">Cuando no te quede ninguno devuelto, vas a poder volver a ingresar expedientes.</div>',
+      '<div style="margin-top:10px">Cuando no te quede ninguno devuelto, vas a poder volver a ingresar expedientes.</div>' +
+      '<div style="margin-top:10px;padding:10px 12px;background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;color:#78350f">📞 Si no vas a resolverlos ahora, <b>comunicate con Gerencia</b> para que te desbloqueen y puedas volver a ingresar expedientes.</div>',
       '<button type="button" class="val-ok" id="val-entendido">Ver mis devueltos</button>');
     var b = $("val-entendido");
     b.onclick = function(){ cerrarVentana(); $("ls-q").value = ""; $("ls-f").value = "devueltos"; cambiarTab("lista"); window.render(); };
     setTimeout(function(){ b.focus(); }, 30);
   }
   window.registrar = async function(){
-    var _bloq = bloqueadoPorDevueltos();
+    var _bloq = await bloqueadoPorDevueltos();
     if(_bloq){ msg("er", "⛔ No podés ingresar expedientes nuevos hasta corregir y reenviar tus " + _bloq.length + " devuelto(s)."); ventanaBloqueoDevueltos(_bloq); return; }
     var expTxt = $("in-exp").value.trim().toUpperCase().replace(/\s+/g, "");
     var pac = $("in-pac").value.trim().replace(/\s+/g, " ").toUpperCase();
