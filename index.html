@@ -813,7 +813,8 @@ const GRAD_ANTEOJOS={
   95730:{desc:"Par de Anteojo alta graduación de laboratorio",visto:"ALTA GRADUACION DE LABORATORIO"}
 };
 function gradAnteojos(unit){return GRAD_ANTEOJOS[parseInt(String(unit||"").replace(/[^0-9]/g,""))||0]||null;}
-function descAnteojos(unit){const g=gradAnteojos(unit);return g?g.desc:"Par de Anteojo baja graduación estándar";}
+// Con 2 o más anteojos va en plural: "Par de Anteojos …".
+function descAnteojos(unit,cant){const g=gradAnteojos(unit);const d=g?g.desc:"Par de Anteojo baja graduación estándar";return (parseInt(cant)||1)>1?d.replace(/\bAnteojo\b/,"Anteojos"):d;}
 // Insumo del VISTO (sin la cantidad): se quita la graduación que se haya escrito y se pone la del precio.
 function insumoAnteojosPorPrecio(texto,unit){
   const g=gradAnteojos(unit);
@@ -986,7 +987,7 @@ function mostrarPrevia(tipo){
     payload.precio=payload.precioTotal;
     payload.proveedor="Grupo Vistalli S.R.L (Óptica Giorlent)";
     payload.insumo=insumoAnteojosPorPrecio(payload.insumo,payload.precioUnit);
-    payload.insumoDesc=descAnteojos(payload.precioUnit);
+    payload.insumoDesc=descAnteojos(payload.precioUnit,payload.cantidad);
     payload.importeLetras=e("a-letras").value.trim();
     if(!payload.fecha||!payload.nroRes||!payload.nroExp||!payload.paciente||!payload.insumo||!payload.precio){
       msgEl.className="msg er";msgEl.textContent="Completá todos los campos.";return;}
@@ -3051,7 +3052,7 @@ async function reprocesarLote(fileList){
       pl.precio = pl.precioTotal;
       pl.proveedor = "Grupo Vistalli S.R.L (Óptica Giorlent)";
       pl.insumo = insumoAnteojosPorPrecio(pl.insumo, unitA);
-      pl.insumoDesc = descAnteojos(unitA);
+      pl.insumoDesc = descAnteojos(unitA, pi.cant);
       pl.importeLetras = numLetras(totA)+" pesos con 00/100";
     } else {
       var cant = parseInt(String(p.cantidad||"").replace(/[^0-9]/g,""))||0;
