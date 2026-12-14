@@ -653,6 +653,7 @@ hr{border:none;border-top:1.5px solid #e2e8f0;margin:16px 0 14px}
         <option value="audio">🎧 Audífonos</option>
       </select>
     </div>
+    <div id="rg-desbloq"></div>
     <div class="rg-body" id="ent-lista"></div>
     <div class="rg-foot">
       <div class="rg-foot-txt">Tildá la entrega <b>cuando le das la orden al paciente</b>: queda registrada la fecha y la hora.<br><a href="#" onclick="abrirEntregas(); return false;">⚙️ Cargar PDFs y administrar</a></div>
@@ -6175,7 +6176,7 @@ var MesaJ = (function(){
       if(!primeraCarga && nuevos.length){ sonar(); ocultaHasta = 0; }
       mesa.forEach(function(m){ conocidos[llave(m)] = true; });
       primeraCarga = false;
-      render(); alerta();
+      render(); alerta(); renderRgDesbloq();
     }, function(err){ console.warn("Mesa J onSnapshot:", err); estado = "sin-acceso"; render(); });
     db.collection(COL_U).onSnapshot(function(snap){
       usuarios = snap.docs.map(function(d){ var x = d.data(); x._id = d.id; return x; });
@@ -7125,7 +7126,27 @@ var MesaJ = (function(){
 
   /* ---------- Usuarios de Mesa de Entradas ---------- */
   function msgU(cls, txt){ var m = $("mj-u-msg"); if(m){ m.style.color = cls === "ok" ? "#166534" : "#b91c1c"; m.textContent = txt; } }
+  /* Gerencia, en «Buscar expediente / orden de compra»: usuarios de mesa con devueltos sin corregir
+     (bloqueados para ingresar) y los ya desbloqueados, con el mismo botón de «Usuarios de mesa». */
+  function renderRgDesbloq(){
+    var box = $("rg-desbloq"); if(!box) return;
+    var filas = usuarios.map(function(u){
+      var dev = mesa.filter(function(m){ return m.estado === "devuelto" && !m.devueltoOrigenMs && !m.anulado && m.usuario === u._id; }).length;
+      return { u: u, dev: dev };
+    }).filter(function(x){ return x.dev > 0 || x.u.desbloqueoDevueltos; });
+    if(!filas.length){ box.innerHTML = ""; return; }
+    box.innerHTML = '<div style="margin:0 16px 10px;padding:10px 12px;background:#fff7ed;border:1px solid #fdba74;border-radius:10px">' +
+      '<div style="font-weight:800;color:#9a3412;margin-bottom:6px">🔒 Usuarios de mesa con devueltos sin corregir</div>' +
+      filas.map(function(x){
+        var u = x.u;
+        return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 0">' +
+          '<div style="flex:1;min-width:180px"><b>👤 ' + esc(u.nombre || u._id) + "</b> · " + (x.dev ? x.dev + " devuelto(s) sin corregir" : "sin devueltos") +
+          (u.desbloqueoDevueltos ? ' · <span style="color:#166534;font-weight:700">🔓 desbloqueado' + (u.desbloqueoTxt ? " el " + esc(u.desbloqueoTxt) : "") + "</span>" : "") + "</div>" +
+          '<button type="button" class="mj-btn ' + (u.desbloqueoDevueltos ? "mj-rojo" : "mj-verde") + '" data-mju="desbloqueo" data-id="' + esc(u._id) + '">' + (u.desbloqueoDevueltos ? "🔒 Volver a bloquear" : "🔓 Desbloquear ingresos") + "</button></div>";
+      }).join("") + "</div>";
+  }
   function renderUsuarios(){
+    renderRgDesbloq();
     var l = $("mj-u-lista"); if(!l) return;
     if(!usuarios.length){ l.innerHTML = '<div class="rg-vacio">Todavía no hay usuarios. Creá uno por cada persona de Mesa de Entradas.</div>'; return; }
     l.innerHTML = usuarios.map(function(u){
