@@ -365,7 +365,7 @@ button,input,select{font-family:inherit}
 <!-- Reenviar a Jorge un expediente devuelto, ya corregido -->
 <div id="rv-ov" role="dialog" aria-label="Corregido, reenviar a Jorge" onclick="if(event.target===this) cerrarReenvio()">
   <div class="obs-box">
-    <div class="obs-head" style="background:linear-gradient(120deg,#16a34a,#0f766e)"><div style="font-size:30px">✅</div><div><b id="rv-tit">Corregido, reenviar a Jorge</b><span>Le vuelve a llegar como nuevo. El plazo sigue desde donde quedó.</span></div></div>
+    <div class="obs-head" style="background:linear-gradient(120deg,#16a34a,#0f766e)"><div style="font-size:30px">✅</div><div><b id="rv-tit">Corregido, reenviar a Jorge</b><span id="rv-sub">Le vuelve a llegar como nuevo. El plazo sigue desde donde quedó.</span></div></div>
     <div style="padding:14px 20px 18px">
       <div id="rv-mot" class="obs-txt" style="margin-top:0"></div>
       <label>N° de expediente (corregilo si estaba mal)<input id="rv-exp" type="text" autocomplete="off" oninput="this.value=this.value.toUpperCase()"></label>
@@ -1437,8 +1437,10 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
         '<div class="obs-cuando">Devuelto el ' + esc(m.devueltoTxt || "") + " hs</div>" +
         '<div class="rec-dias">⏸ Lleva ' + esc(K.dh(x.dias)) + " parado en mesa</div>" +
         '<div class="obs-txt">Leé bien qué pidió Jorge:\n' + esc(m.devueltoMotivo || "") + "</div>" +
-        '<div style="font-size:13px;color:#475569;margin-top:8px">• Si es para <b>corregir</b> un dato: abrí el expediente y tocá <b>«✅ Corregido, reenviar a Jorge»</b>.<br>• Si lo pedido <b>no correspondía</b> y el expediente se devuelve: devolvelo y registralo con el botón de abajo.</div>' +
-        '<div class="rec-btns"><button type="button" class="rec-b-verde" data-acc="rec-corregir" data-id="' + esc(m._id) + '">✏️ Corregirlo ahora</button>' +
+        (esDevHipo(m)
+          ? '<div style="font-size:13px;color:#475569;margin-top:8px">• <b>No se reenvía a Jorge</b>: girá el expediente en SIGEDIG al <b>Programa de Hipoacusia</b> (Lic. Graciela Isla) y registralo con <b>«🎧 Ya lo giré»</b>.</div>'
+          : '<div style="font-size:13px;color:#475569;margin-top:8px">• Si es para <b>corregir</b> un dato: abrí el expediente y tocá <b>«✅ Corregido, reenviar a Jorge»</b>.<br>• Si lo pedido <b>no correspondía</b> y el expediente se devuelve: devolvelo y registralo con el botón de abajo.</div>') +
+        '<div class="rec-btns"><button type="button" class="rec-b-verde" data-acc="rec-corregir" data-id="' + esc(m._id) + '">' + (esDevHipo(m) ? "🎧 Ya lo giré a Hipoacusia" : "✏️ Corregirlo ahora") + "</button>" +
         '<button type="button" class="rec-b-azul" data-acc="rec-origen" data-id="' + esc(m._id) + '">📤 No correspondía: ya devolví el expediente</button></div>' + chk + "</div>";
     }
     return '<div class="obs-it" data-rec="' + esc(m._id) + '"><span class="rec-tag hipo">🎧 AUDÍFONOS — PROGRAMA DE HIPOACUSIA</span>' + cab +
@@ -1644,6 +1646,11 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
     }, { merge: true }).catch(function(e){ console.warn("No se pudo registrar el acceso:", e); });
   }
   /* ---------- Expediente devuelto por Jorge: corregir y reenviar ---------- */
+  /* Devuelto porque a los AUDÍFONOS les falta la intervención del Programa de Hipoacusia: mesa no lo
+     reenvía a Jorge, lo GIRA en SIGEDIG a la referente del programa (Lic. Graciela Isla). */
+  function esDevHipo(m){
+    return !!m && m.tipo === "audio" && /HIPOACUSIA/.test(C.normNombre(m.devueltoMotivo || ""));
+  }
   var rvId = null;
   window.abrirReenvio = function(id){
     var m = porId(id); if(!m || m.estado !== "devuelto") return;
@@ -1652,6 +1659,11 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
     $("rv-mot").textContent = "Jorge pidió: " + (m.devueltoMotivo || "");
     $("rv-exp").value = m.nroExp || ""; $("rv-pac").value = m.paciente || ""; $("rv-tel").value = m.telefono || ""; $("rv-nota").value = ""; $("rv-msg").textContent = "";
     $("rv-ok").disabled = false;
+    var hipoDev = esDevHipo(m);
+    $("rv-tit").textContent = hipoDev ? "Girado al Programa de Hipoacusia: " + m.nroExp : "Corregido: " + m.nroExp;
+    $("rv-sub").textContent = hipoDev ? "Este expediente NO vuelve a Jorge: se gira en SIGEDIG a la referente del Programa de Hipoacusia (Lic. Graciela Isla). Plazo: " + PLAZO_SIN_HIPO + " días hábiles."
+      : "Le vuelve a llegar como nuevo. El plazo sigue desde donde quedó.";
+    $("rv-ok").textContent = hipoDev ? "🎧 Ya lo giré al Programa de Hipoacusia" : "✅ Reenviar a Jorge";
     $("rv-ov").style.display = "flex";
     setTimeout(function(){ $("rv-pac").focus(); }, 30);
   };
@@ -1674,14 +1686,22 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
     if(pac !== m.paciente) cambios.push("paciente: " + m.paciente + " → " + pac);
     if(exp !== m.nroExp) cambios.push("expediente: " + m.nroExp + " → " + exp);
     if(tel !== (m.telefono || "")) cambios.push("teléfono: " + (tel || "(sin)"));
+    var hipoDev = esDevHipo(m);
+    if(hipoDev && !await pregunta("¿Ya giraste en SIGEDIG el expediente " + exp + " de " + pac + " al Programa de Hipoacusia (Lic. Graciela Isla)?\n\nNo se reenvía a Jorge: queda esperando que vuelva con la intervención.", "Sí, ya lo giré", "Todavía no", "violeta", "Girar al Programa de Hipoacusia")) return;
     $("rv-ok").disabled = true;
     try{
-      await db.collection(COL).doc(m._id).set({
+      var datos = {
         estado: "ingresado", paciente: pac, telefono: tel, nroExp: exp, num: pe.num, cod: pe.cod, letra: pe.letra || "", anio: pe.anio || "", pausaDias: (Number(m.pausaDias) || 0) + p, devueltoMs: null,
         reenviadoMs: t.ms, reenviadoTxt: t.txt, reenviadoPor: usuario.n, reenviadoNota: nota, vistoJorge: false,
-        historial: firebase.firestore.FieldValue.arrayUnion(t.txt + " · Corregido y reenviado a Jorge por " + usuario.n +
+        historial: firebase.firestore.FieldValue.arrayUnion(t.txt + (hipoDev ? " · Girado al Programa de Hipoacusia por " : " · Corregido y reenviado a Jorge por ") + usuario.n +
           (cambios.length ? " (" + cambios.join("; ") + ")" : "") + (nota ? " — " + nota : "") + (p ? " · plazo corrido " + K.dh(p) : " · sin corrimiento de plazo"))
-      }, { merge: true });
+      };
+      if(hipoDev){
+        datos.hipoacusia = "sin_intervencion"; datos.hipoVolvioMs = null;
+        datos.hipoGiradoMs = t.ms; datos.hipoGiradoTxt = t.txt; datos.hipoGiradoPor = usuario.n;
+        datos.plazo = Math.max(Number(m.plazo) || 0, PLAZO_SIN_HIPO);
+      }
+      await db.collection(COL).doc(m._id).set(datos, { merge: true });
       window.cerrarReenvio();
     }catch(e){ $("rv-msg").textContent = "No se pudo reenviar: " + (e && e.message || e); $("rv-ok").disabled = false; }
   };
@@ -1982,8 +2002,9 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
   function ventanaBloqueoDevueltos(d){
     abrirVentana("rojo", "⛔", "No podés ingresar expedientes nuevos", "Primero corregí los expedientes que Jorge te devolvió.",
       "Tenés <b>" + d.length + " expediente(s) devuelto(s)</b> sin corregir:<ul>" +
-      d.map(function(m){ return "<li><b>" + esc(m.nroExp || "") + " — " + esc(m.paciente || "") + "</b><br>Jorge pidió: <b>" + esc(m.devueltoMotivo || "") + "</b></li>"; }).join("") + "</ul>" +
-      '<div style="margin-top:10px">Abrí cada uno, corregilo y tocá <b>«✅ Corregido, reenviar a Jorge»</b>. Cuando no te quede ninguno devuelto, vas a poder volver a ingresar expedientes.</div>',
+      d.map(function(m){ return "<li><b>" + esc(m.nroExp || "") + " — " + esc(m.paciente || "") + "</b><br>Jorge pidió: <b>" + esc(m.devueltoMotivo || "") + "</b>" +
+        (esDevHipo(m) ? "<br>👉 Giralo en SIGEDIG al <b>Programa de Hipoacusia</b> (no a Jorge) y tocá <b>«🎧 Girado a Hipoacusia»</b>." : "<br>👉 Corregilo y tocá <b>«✅ Corregido, reenviar a Jorge»</b>.") + "</li>"; }).join("") + "</ul>" +
+      '<div style="margin-top:10px">Cuando no te quede ninguno devuelto, vas a poder volver a ingresar expedientes.</div>',
       '<button type="button" class="val-ok" id="val-entendido">Ver mis devueltos</button>');
     var b = $("val-entendido");
     b.onclick = function(){ cerrarVentana(); $("ls-q").value = ""; $("ls-f").value = "devueltos"; cambiarTab("lista"); window.render(); };
@@ -2239,7 +2260,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
       : '<span class="fe ' + sem.cls + '">🕐 Esperando · ' + dias + "</span>";
     var sinLeer = obsDe(m._id).filter(function(o){ return !o.leido; }).length;
     var acc = "";
-    if(ef === "devuelto") acc = '<button type="button" class="fb verde" data-acc="reenviar" data-id="' + esc(m._id) + '">✅ Corregido, reenviar</button>';
+    if(ef === "devuelto") acc = '<button type="button" class="fb verde" data-acc="reenviar" data-id="' + esc(m._id) + '">' + (esDevHipo(m) ? "🎧 Girado a Hipoacusia" : "✅ Corregido, reenviar") + "</button>";
     else if(ef !== "entregado"){
       if(docsMeta[m._id] && !docsBloqueada(m)) acc += '<button type="button" class="fb azul" data-acc="verdocs" data-id="' + esc(m._id) + '" title="Ver la documentación antes de imprimir">👁️ Ver</button><button type="button" class="fb naranja" data-acc="imprimir" data-id="' + esc(m._id) + '" title="Solo con el paciente presente">🖨️ Imprimir</button>';
       if(ef === "en_mesa" || ocTxt) acc += '<label class="fb ent" title="Tildá cuando le entregás la OC al paciente"><input type="checkbox" data-acc="entregar" data-id="' + esc(m._id) + '"> Entregar</label>';
