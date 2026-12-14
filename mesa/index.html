@@ -1964,7 +1964,34 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
     var corto = x.length <= y.length ? x : y, largo = corto === x ? y : x;
     return corto.every(function(w){ return largo.indexOf(w) >= 0; });
   }
+  /* Usuarios de mesa que NO pueden ingresar expedientes nuevos mientras tengan expedientes
+     DEVUELTOS por Jorge sin corregir (pedido de Jorge, 14/12/2026). Para sumar a otro usuario,
+     agregar su nombre a la lista. */
+  var BLOQUEO_POR_DEVUELTOS = ["JUAN GANEM"];
+  function devueltosPendientesDe(u){
+    return mesa.filter(function(m){ return m.estado === "devuelto" && !m.devueltoOrigenMs && !m.anulado && m.usuario === u.u; });
+  }
+  function bloqueadoPorDevueltos(){
+    if(!usuario) return null;
+    var nom = C.normNombre(usuario.n || usuario.u || "");
+    var aplica = BLOQUEO_POR_DEVUELTOS.some(function(x){ return C.normNombre(x) === nom; });
+    if(!aplica) return null;
+    var d = devueltosPendientesDe(usuario);
+    return d.length ? d : null;
+  }
+  function ventanaBloqueoDevueltos(d){
+    abrirVentana("rojo", "⛔", "No podés ingresar expedientes nuevos", "Primero corregí los expedientes que Jorge te devolvió.",
+      "Tenés <b>" + d.length + " expediente(s) devuelto(s)</b> sin corregir:<ul>" +
+      d.map(function(m){ return "<li><b>" + esc(m.nroExp || "") + " — " + esc(m.paciente || "") + "</b><br>Jorge pidió: <b>" + esc(m.devueltoMotivo || "") + "</b></li>"; }).join("") + "</ul>" +
+      '<div style="margin-top:10px">Abrí cada uno, corregilo y tocá <b>«✅ Corregido, reenviar a Jorge»</b>. Cuando no te quede ninguno devuelto, vas a poder volver a ingresar expedientes.</div>',
+      '<button type="button" class="val-ok" id="val-entendido">Ver mis devueltos</button>');
+    var b = $("val-entendido");
+    b.onclick = function(){ cerrarVentana(); $("ls-q").value = ""; $("ls-f").value = "devueltos"; cambiarTab("lista"); window.render(); };
+    setTimeout(function(){ b.focus(); }, 30);
+  }
   window.registrar = async function(){
+    var _bloq = bloqueadoPorDevueltos();
+    if(_bloq){ msg("er", "⛔ No podés ingresar expedientes nuevos hasta corregir y reenviar tus " + _bloq.length + " devuelto(s)."); ventanaBloqueoDevueltos(_bloq); return; }
     var expTxt = $("in-exp").value.trim().toUpperCase().replace(/\s+/g, "");
     var pac = $("in-pac").value.trim().replace(/\s+/g, " ").toUpperCase();
     var tipo = tipoElegido(), tel = $("in-tel").value.trim();
