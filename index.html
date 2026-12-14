@@ -404,7 +404,7 @@ hr{border:none;border-top:1.5px solid #e2e8f0;margin:16px 0 14px}
     <div class="stitle">Valores económicos</div>
     <div class="field"><label>Precio unitario <span>*</span></label>
       <input type="text" id="a-precio" placeholder="38000" oninput="calcAnteojos()">
-      <div class="hint">Precio por unidad — se multiplica por la cantidad</div></div>
+      <div class="hint">Precio por unidad — se multiplica por la cantidad · $ 38.000 = baja graduación · $ 77.000 = alta graduación · $ 95.730 = alta graduación de laboratorio</div></div>
     <div class="field"><label>Importe en letras (automático)</label>
       <input type="text" id="a-letras" class="ro" readonly></div>
     <div id="a-instr"></div>
@@ -803,6 +803,28 @@ function parseInsumoAnteojos(str){
   const m=String(str||"").trim().match(/^\s*(\d+)\s*[-\u2013]\s*(.+)$/);
   return m?{cant:parseInt(m[1])||1,texto:m[2].trim()}:{cant:1,texto:String(str||"").trim()};
 }
+/* Graduación del anteojo según el PRECIO UNITARIO (regla de Jorge, 14/12/2026). Así el VISTO y
+   el cuadro del Art. 1º dicen siempre lo mismo:
+   $ 38.000 → baja graduación · $ 77.000 → alta graduación · $ 95.730 → alta graduación de laboratorio.
+   Con otro precio se deja como estaba (descripción estándar y el insumo tal cual se cargó). */
+const GRAD_ANTEOJOS={
+  38000:{desc:"Par de Anteojo baja graduación estándar",visto:"BAJA GRADUACION"},
+  77000:{desc:"Par de Anteojo alta graduación",visto:"ALTA GRADUACION"},
+  95730:{desc:"Par de Anteojo alta graduación de laboratorio",visto:"ALTA GRADUACION DE LABORATORIO"}
+};
+function gradAnteojos(unit){return GRAD_ANTEOJOS[parseInt(String(unit||"").replace(/[^0-9]/g,""))||0]||null;}
+function descAnteojos(unit){const g=gradAnteojos(unit);return g?g.desc:"Par de Anteojo baja graduación estándar";}
+// Insumo del VISTO (sin la cantidad): se quita la graduación que se haya escrito y se pone la del precio.
+function insumoAnteojosPorPrecio(texto,unit){
+  const g=gradAnteojos(unit);
+  if(!g)return texto;
+  let t=String(texto||"")
+    .replace(/\b(?:ALTA|BAJA)\s+GRADUACI[OÓ]N(?:\s+EST[AÁ]NDAR)?/gi," ")
+    .replace(/\b(?:DE\s+)?LABORATORIO\b/gi," ")
+    .replace(/\s{2,}/g," ").trim();
+  if(!t)t="ANTEOJOS";
+  return t+" "+g.visto;
+}
 function calcAnteojos(){
   const pi=parseInsumoAnteojos(document.getElementById("a-insumo").value);
   const unit=parseInt(document.getElementById("a-precio").value.replace(/[^0-9]/g,""))||0;
@@ -963,7 +985,8 @@ function mostrarPrevia(tipo){
     payload.precioTotal=String((parseInt(payload.cantidad)||0)*(parseInt(payload.precioUnit)||0));
     payload.precio=payload.precioTotal;
     payload.proveedor="Grupo Vistalli S.R.L (Óptica Giorlent)";
-    payload.insumoDesc="Par de Anteojo baja graduación estándar";
+    payload.insumo=insumoAnteojosPorPrecio(payload.insumo,payload.precioUnit);
+    payload.insumoDesc=descAnteojos(payload.precioUnit);
     payload.importeLetras=e("a-letras").value.trim();
     if(!payload.fecha||!payload.nroRes||!payload.nroExp||!payload.paciente||!payload.insumo||!payload.precio){
       msgEl.className="msg er";msgEl.textContent="Completá todos los campos.";return;}
@@ -3027,7 +3050,8 @@ async function reprocesarLote(fileList){
       pl.precioTotal = String(totA);
       pl.precio = pl.precioTotal;
       pl.proveedor = "Grupo Vistalli S.R.L (Óptica Giorlent)";
-      pl.insumoDesc = "Par de Anteojo baja graduación estándar";
+      pl.insumo = insumoAnteojosPorPrecio(pl.insumo, unitA);
+      pl.insumoDesc = descAnteojos(unitA);
       pl.importeLetras = numLetras(totA)+" pesos con 00/100";
     } else {
       var cant = parseInt(String(p.cantidad||"").replace(/[^0-9]/g,""))||0;
