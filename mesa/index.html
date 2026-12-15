@@ -1253,8 +1253,20 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
       err.textContent = (e && e.code === "permission-denied") ? "Sin acceso a la base: falta la regla de Firestore de genres_mesa_usuarios." : ("No se pudo ingresar: " + (e && e.message || e));
     }finally{ btn.disabled = false; btn.textContent = "Ingresar"; }
   };
+  /* Deja en blanco el formulario de "Nuevo ingreso" (y la búsqueda) para que lo que cargó
+     un usuario no le aparezca al siguiente que entra en la misma computadora. */
+  function limpiarFormIngreso(){
+    ["in-exp", "in-exp2", "in-pac", "in-tel", "ls-q"].forEach(function(id){ var el = $(id); if(el){ el.value = ""; el.classList.remove("falta"); } });
+    document.querySelectorAll('input[name="in-tipo"]').forEach(function(x){ x.checked = false; });
+    var tp = $("in-tipos"); if(tp) tp.classList.remove("falta");
+    window.marcarTipo();
+    var m = $("in-msg"); if(m){ m.className = "msg"; m.innerHTML = ""; }
+  }
+  // Si el navegador restaura la página desde su memoria (botón Atrás), también se limpia.
+  window.addEventListener("pageshow", function(e){ if(e.persisted) limpiarFormIngreso(); });
   window.cerrarSesion = function(){
     try{ localStorage.removeItem(SES_KEY); }catch(_){}
+    limpiarFormIngreso();
     usuario = null; window.mostrarObs(); window.mostrarRec(true);
     $("app").style.display = "none"; $("login").style.display = "";
     $("lg-user").value = ""; $("lg-pass").value = ""; $("lg-err").textContent = "";
@@ -1268,6 +1280,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
     $("tab-mis-sub").textContent = "Expedientes de " + usuario.n;
     detAbierto = {}; consultados = {};
     recUltimoMs = 0; recAbierta = false;
+    limpiarFormIngreso();
     escuchar(); cambiarTab("nuevo"); render(); window.mostrarObs(); window.mostrarRec(true);
     setTimeout(function(){ $("in-exp").focus(); }, 50);
   }
