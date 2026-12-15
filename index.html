@@ -687,7 +687,7 @@ hr{border:none;border-top:1.5px solid #e2e8f0;margin:16px 0 14px}
     <div class="ent-carga" id="ent-carga">
       <b>¿Qué vas a cargar? (obligatorio, antes de elegir los PDF)</b>
       <label><input type="radio" name="ent-tipo-carga" value="nuevo" onchange="EntUI.tipoCarga()"><span style="color:#1e293b">🧾 <b>OC del trámite actual</b> — para <b>completar la fecha</b> de las OC que mandaste a mesa antes del 04/11/2026, o cargar una OC que <b>no pasó por Mesa de Entradas</b>.<br><span style="font-size:12.5px;color:#475569">Se une sola a su expediente por el N° de OC y el N° de expediente.</span></span></label>
-      <label><input type="radio" name="ent-tipo-carga" value="fuera" onchange="EntUI.tipoCarga()"><span style="color:#1e293b">📤 <b>Expedientes que hice POR FUERA del sistema</b> (por razones específicas).<br><span style="font-size:12.5px;color:#475569">Se cruzan con lo que ya está cargado: <b>solo se guardan los que NO están</b> en el sistema. Lo que ya está <b>se deja como está</b> (no se modifica ni se duplica).</span></span></label>
+      <label><input type="radio" name="ent-tipo-carga" value="fuera" onchange="EntUI.tipoCarga()"><span style="color:#1e293b">📤 <b>Expedientes que hice POR FUERA del sistema</b> (por razones específicas).<br><span style="font-size:12.5px;color:#475569">Se cruzan con lo que ya está cargado: <b>solo se agrega lo que NO está</b> en el sistema (pacientes nuevos, o la OC / fecha / expediente que le falte a uno ya cargado). Lo que ya está <b>se deja como está</b> (no se modifica ni se duplica).</span></span></label>
       <label class="viejo"><input type="radio" name="ent-tipo-carga" value="previo" onchange="EntUI.tipoCarga()"><span>📁 <b>Expedientes VIEJOS, en papel, de ANTES del sistema de Mesa de Entradas</b> (casi nunca).<br><span style="font-size:12.5px;color:#475569">Quedan marcados como anteriores: Mesa de Entradas <b>no los puede ingresar como nuevos</b>. <b>No uses esta opción</b> para las OC de ahora.</span></span></label>
     </div>
     <button type="button" class="ent-btn ent-btn-azul" onclick="EntUI.elegir()">📂 Elegir PDFs…</button>
@@ -3843,9 +3843,13 @@ if(typeof module !== "undefined" && module.exports) module.exports = EntConsulta
         datos.alertas = (datos.alertas || []).filter(function(a){ return !/ya est\u00e1 en el registro para|nombre del archivo dice/.test(a); });
       }
       // Cargados POR FUERA del sistema: nunca se toca un registro que ya existe; solo se agregan los que no están.
+      // Cargados POR FUERA del sistema: lo que ya está registrado NO se modifica; solo se agrega lo que falta
+      // (la OC, su fecha, el proveedor, el PDF del expediente). Si es nuevo, queda marcado como cargado por fuera.
       if(UI.cargaTipo() === "fuera"){
-        if(rec || ingSis) return;
-        datos.porFuera = true; datos.porFueraTxt = hoyTxt(); datos.porFueraMs = Date.now();
+        if(rec){
+          ["fechaOC", "proveedor", "extra", "cantidad", "dni"].forEach(function(k){ if(rec[k]) delete datos[k]; });
+          if(rec.oc) delete datos.oc;
+        } else { datos.porFuera = true; datos.porFueraTxt = hoyTxt(); datos.porFueraMs = Date.now(); }
       }
       if(UI.cargaPrevia() && !ingSis && !(rec && rec.previoMesa) && !esDelSistema(rec)){ datos.previoMesa = true; datos.previoTxt = hoyTxt(); datos.previoMs = Date.now(); }
       await db.collection(COL).doc(rec ? rec._id : idRegistro({ oc: d.oc, num: datos.num, cod: datos.cod, anio: datos.anio, paciente: datos.paciente })).set(datos, { merge: true });
@@ -4580,7 +4584,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = EntConsulta
         var aportaOc = g.datos.oc && ocsD.indexOf(g.datos.oc) < 0;
         var aportaExp = g.items.some(function(it){ return it.rol === "expediente"; }) && !(dst && dst.tieneExp);
         var aportaDatos = !!dst && ((g.datos.fechaOC && !dst.fechaOC) || (g.datos.proveedor && !dst.proveedor) || (dst.restaurar && !!g.datos.num) || (UI.cargaPrevia() && !dst.previoMesa));
-        g.estado = !dst ? "nuevo" : (UI.cargaTipo() === "fuera" ? "igual" : (aportaOc || aportaExp || aportaDatos ? "completa" : "igual"));
+        g.estado = !dst ? "nuevo" : (aportaOc || aportaExp || aportaDatos ? "completa" : "igual");
         var anuladasReg = Store.anuladas();
         if(g.datos.oc && anuladasReg[C.soloNum(g.datos.oc)]){ g.estado = "anulada"; g.alertas = ["OC " + g.datos.oc + " ANULADA: no se guarda en el registro."]; }
         else g.alertas = g.alertas.filter(function(a){ return !Object.keys(anuladasReg).some(function(o){ return a.indexOf("OC " + o) >= 0 || a.indexOf("(" + o + ")") >= 0; }); });
@@ -4607,7 +4611,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = EntConsulta
           "<td>" + esc(d.oc || "—") + "</td>" +
           "<td>" + esc(d.fechaOC || "—") + "</td>" +
           "<td>" + esc(d.proveedor || "—") + "</td>" +
-          "<td>" + (g.alertas.length ? g.alertas.map(function(a){ return "⚠️ " + esc(a); }).join("<br>") : (g.estado === "anulada" ? "Anulada (no se guarda)" : g.estado === "igual" ? (UI.cargaTipo() === "fuera" ? "Ya está en el sistema: se deja como está" : "Ya estaba en el registro") : g.estado === "completa" ? "Completa uno existente" : "Nuevo") + (d.oc ? "" : ' <span style="color:#64748b">(sin OC todavía)</span>')) + "</td></tr>";
+          "<td>" + (g.alertas.length ? g.alertas.map(function(a){ return "⚠️ " + esc(a); }).join("<br>") : (g.estado === "anulada" ? "Anulada (no se guarda)" : g.estado === "igual" ? "Ya está en el sistema: se deja como está" : g.estado === "completa" ? "Completa uno existente" : "Nuevo") + (d.oc ? "" : ' <span style="color:#64748b">(sin OC todavía)</span>')) + "</td></tr>";
       };
       var cab = function(conCheck){ return "<thead><tr>" + (conCheck ? "<th></th>" : "") + "<th>Paciente</th><th>Expediente</th><th>N° OC</th><th>Fecha OC</th><th>Proveedor</th><th>Control</th></tr></thead>"; };
       box.innerHTML =
