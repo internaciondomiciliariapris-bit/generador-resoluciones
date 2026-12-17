@@ -6501,6 +6501,8 @@ var MesaJ = (function(){
     if(k === "anu") return (b._m.anuladoMs || 0) - (a._m.anuladoMs || 0) || (b._m.ingresoMs || 0) - (a._m.ingresoMs || 0);
     if(k === "dev") return (b._m.devueltoMs || 0) - (a._m.devueltoMs || 0);
     if(k === "oc") return (a._ef === "en_mesa" ? 1 : 0) - (b._ef === "en_mesa" ? 1 : 0) || (b._m.enMesaMs || 0) - (a._m.enMesaMs || 0);
+    // EN PROCESO: por fecha de ingreso, del más viejo al más nuevo (lo último que se toma queda abajo).
+    if(k === "proc") return (a._m.ingresoMs || 0) - (b._m.ingresoMs || 0);
     return a._sit.restantes - b._sit.restantes || (a._m.ingresoMs || 0) - (b._m.ingresoMs || 0);
   }
   document.addEventListener("click", function(e){
