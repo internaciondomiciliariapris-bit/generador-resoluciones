@@ -5025,7 +5025,6 @@ if(typeof module !== "undefined" && module.exports) module.exports = EntConsulta
 .mj-tbl .motivo{font-weight:700;color:#9a3412;max-width:420px}
 #mj-lista{padding:0;background:#fff}
 .mj-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
-.mj-dos .mj-tbl{font-size:13px}.mj-dos .mj-tbl td{padding:8px 7px}.mj-dos .mj-tbl th{padding:8px 7px;font-size:10.5px}.mj-dos .mj-tbl .pac{font-size:13.5px}
 .mj-tbl th{position:sticky;top:0;z-index:2;background:#f1f5f9;color:#475569;text-align:left;font-size:11.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;padding:9px 12px;border-bottom:2px solid #e2e8f0;white-space:nowrap}
 .mj-tbl th.r,.mj-tbl td.r{text-align:right}
 .mj-tbl td{padding:12px;border-bottom:1px solid #eef2f7;vertical-align:middle;line-height:1.35}
@@ -5123,6 +5122,19 @@ tr.fila:hover .mj-lapiz{opacity:1}
 .mj-tbl .n{color:#94a3b8;font-size:11px;text-align:right}
 .mj-tbl .xp{font-weight:700;color:#1a56a0}
 .mj-tbl .pc{font-weight:800;color:#0f172a}
+/* Vista en dos columnas (Anteojos | Audífonos): todo más compacto y con renglones que se parten,
+   para que cada mitad muestre la mayor cantidad de datos sin desplazarse. */
+.mj-dos .mj-tbl{font-size:11px}
+.mj-dos .mj-tbl th{padding:5px 4px;font-size:9px;letter-spacing:0;white-space:normal;line-height:1.15;vertical-align:bottom}
+.mj-dos .mj-tbl td{padding:4px 4px;line-height:1.2;white-space:normal}
+.mj-dos .mj-tbl td.wr{min-width:0;max-width:150px}
+.mj-dos .mj-tbl .pc,.mj-dos .mj-tbl .pac{font-size:11px}
+.mj-dos .mj-tbl .xp,.mj-dos .mj-tbl .exp{font-size:10.5px;white-space:nowrap}
+.mj-dos .mj-tbl .chip{font-size:10px;padding:2px 6px}
+.mj-dos .mj-tbl .mj-bdg,.mj-dos .av{font-size:9.5px;padding:1px 4px;margin:1px 2px 1px 0}
+.mj-dos .mj-tbl .acc{gap:3px}
+.mj-dos .mj-tbl .acc .mj-btn,.mj-dos .mj-tbl td.r .mj-btn{padding:4px 6px;font-size:11px}
+.mj-dos .mj-tbl .n{font-size:9.5px}
 .mj-tbl .chip{font-size:11px;padding:1px 7px}
 .mj-tbl .grande{font-size:13px}
 .mj-tbl .sub{display:inline;font-size:11.5px;margin:0 0 0 4px}
