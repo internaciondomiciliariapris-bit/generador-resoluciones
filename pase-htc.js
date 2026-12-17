@@ -188,7 +188,7 @@
       });
       if (otro) { $("h-prev").innerHTML = ""; $("h-zona").style.display = "none"; $("h-msg").className = "msg"; $("h-msg").textContent = ""; }
     }
-    if ($("h-paciente").value) $("h-paciente").value = $("h-paciente").value.toUpperCase();
+    if ($("h-paciente").value) $("h-paciente").value = conComa($("h-paciente").value);
     if ($("h-dni").value && typeof window.fmtDni === "function") $("h-dni").value = window.fmtDni($("h-dni").value);
     if ($("h-paciente").value && !$("h-dni").value && typeof window.rellenarDni === "function") {
       try { window.rellenarDni("h", false); } catch (e) {}
@@ -201,6 +201,15 @@
      (genres_mesa) y en el Registro de órdenes (genres_registro_oc) y completa paciente, DNI y
      cantidad. Solo completa casilleros vacíos o los que había completado sola para otro expte. */
   var _autoDe = "", _autoVals = {};
+  /* APELLIDO(S), NOMBRE(S): si el nombre ya trae la coma se respeta (Mesa de Entradas o el Registro
+     suelen tenerla bien puesta, también con dos apellidos); si no, la función del Generador la pone
+     después del primer apellido. */
+  function conComa(t) {
+    t = String(t || "").trim().toUpperCase();
+    if (!t) return t;
+    if (typeof window.pacienteConComa === "function") { var c = window.pacienteConComa(t); return c == null ? t : c; }
+    return t;
+  }
   function buscarPorExpediente() {
     var nro = String($("h-nroExp").value || "").trim();
     var p = nro.split("/").map(function (x) { return x.trim(); });
@@ -226,7 +235,9 @@
       var todos = r[0].concat(r[1]);
       if (!todos.length) return;
       var primero = function (k) { for (var i = 0; i < todos.length; i++) { var x = todos[i][k]; if (x != null && String(x).trim() !== "") return String(x).trim(); } return ""; };
-      var vals = { "h-paciente": (r[0][0] && r[0][0].paciente) || primero("paciente"), "h-dni": primero("dni"), "h-cantidad": primero("cantidad") };
+      // Paciente: primero una versión que ya traiga la coma bien puesta (Mesa o Registro)
+      var pacComa = ""; todos.forEach(function (x) { if (!pacComa && /,/.test(String(x.paciente || ""))) pacComa = String(x.paciente).trim(); });
+      var vals = { "h-paciente": conComa(pacComa || (r[0][0] && r[0][0].paciente) || primero("paciente")), "h-dni": primero("dni"), "h-cantidad": primero("cantidad") };
       var puso = [];
       Object.keys(vals).forEach(function (id) {
         var dst = $(id), v = vals[id];
@@ -236,7 +247,8 @@
       });
       _autoDe = nro; _autoVals = {};
       puso.forEach(function (id) { _autoVals[id] = $(id).value; });
-      $("h-paciente").value = $("h-paciente").value.toUpperCase();
+      $("h-paciente").value = conComa($("h-paciente").value);
+      if (_autoVals["h-paciente"] !== undefined) _autoVals["h-paciente"] = $("h-paciente").value;
       if ($("h-dni").value && typeof window.fmtDni === "function") { $("h-dni").value = window.fmtDni($("h-dni").value); _autoVals["h-dni"] = $("h-dni").value; }
       if ($("h-paciente").value && !$("h-dni").value && typeof window.rellenarDni === "function") { try { window.rellenarDni("h", false); } catch (e) {} }
     });
@@ -265,7 +277,7 @@
     $("h-nroExp").addEventListener("blur", buscarPorExpediente);
     $("h-nroExp").addEventListener("keyup", function (ev) { if (ev.key === "Enter") buscarPorExpediente(); });
     $("h-paciente").addEventListener("change", function () {
-      this.value = this.value.toUpperCase();
+      this.value = conComa(this.value);
       if (typeof window.rellenarDni === "function") { try { window.rellenarDni("h", true); } catch (e) {} }
     });
     $("h-dni").addEventListener("change", function () { if (typeof window.fmtDni === "function") this.value = window.fmtDni(this.value); });
