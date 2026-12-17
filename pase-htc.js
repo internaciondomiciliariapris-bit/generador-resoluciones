@@ -194,6 +194,52 @@
       try { window.rellenarDni("h", false); } catch (e) {}
     }
     if (!$("h-fecha").value) $("h-fecha").value = fechaLargaHoy();
+    if ($("h-nroExp").value.trim() && (!$("h-paciente").value.trim() || !$("h-cantidad").value.trim() || !$("h-dni").value.trim())) buscarPorExpediente();
+  }
+
+  /* Al escribir (o pegar) el Nº de expediente a mano: busca ese expediente en Mesa de Entradas
+     (genres_mesa) y en el Registro de órdenes (genres_registro_oc) y completa paciente, DNI y
+     cantidad. Solo completa casilleros vacíos o los que había completado sola para otro expte. */
+  var _autoDe = "", _autoVals = {};
+  function buscarPorExpediente() {
+    var nro = String($("h-nroExp").value || "").trim();
+    var p = nro.split("/").map(function (x) { return x.trim(); });
+    var num = String(parseInt(p[0], 10) || ""), cod = String(parseInt(p[1], 10) || "");
+    var anio = (nro.match(/(20\d{2})\s*$/) || [])[1] || "";
+    if (!num || !cod || !window.firebase || !firebase.firestore) return;
+    var db = firebase.firestore();
+    var mismo = function (x) { return x && !x.anulado && String(parseInt(x.cod, 10)) === cod && (!anio || !x.anio || String(x.anio) === anio); };
+    var porNum = function (col) {
+      return Promise.all([
+        db.collection(col).where("num", "==", num).get(),
+        db.collection(col).where("num", "==", Number(num)).get().catch(function () { return { docs: [] }; })
+      ]).then(function (rs) {
+        var v = {}, c = [];
+        rs.forEach(function (q) { q.docs.forEach(function (d) { if (!v[d.id]) { v[d.id] = 1; c.push(d.data()); } }); });
+        c = c.filter(mismo);
+        c.sort(function (a, b) { return ((b.tipo === "audio") - (a.tipo === "audio")) || ((b.ingresoMs || b.actualizadoMs || 0) - (a.ingresoMs || a.actualizadoMs || 0)); });
+        return c;
+      }).catch(function () { return []; });
+    };
+    Promise.all([porNum("genres_mesa"), porNum("genres_registro_oc")]).then(function (r) {
+      if (String($("h-nroExp").value || "").trim() !== nro) return; // cambió mientras buscaba
+      var todos = r[0].concat(r[1]);
+      if (!todos.length) return;
+      var primero = function (k) { for (var i = 0; i < todos.length; i++) { var x = todos[i][k]; if (x != null && String(x).trim() !== "") return String(x).trim(); } return ""; };
+      var vals = { "h-paciente": (r[0][0] && r[0][0].paciente) || primero("paciente"), "h-dni": primero("dni"), "h-cantidad": primero("cantidad") };
+      var puso = [];
+      Object.keys(vals).forEach(function (id) {
+        var dst = $(id), v = vals[id];
+        if (!dst || !v) return;
+        var actual = dst.value.trim();
+        if (!actual || (_autoDe && _autoDe !== nro && actual === _autoVals[id])) { dst.value = v; puso.push(id); }
+      });
+      _autoDe = nro; _autoVals = {};
+      puso.forEach(function (id) { _autoVals[id] = $(id).value; });
+      $("h-paciente").value = $("h-paciente").value.toUpperCase();
+      if ($("h-dni").value && typeof window.fmtDni === "function") { $("h-dni").value = window.fmtDni($("h-dni").value); _autoVals["h-dni"] = $("h-dni").value; }
+      if ($("h-paciente").value && !$("h-dni").value && typeof window.rellenarDni === "function") { try { window.rellenarDni("h", false); } catch (e) {} }
+    });
   }
 
   function init() {
@@ -215,6 +261,9 @@
     if (typeof window.expKeydown === "function") {
       $("h-nroExp").addEventListener("keydown", function (ev) { window.expKeydown(this, ev); });
     }
+    $("h-nroExp").addEventListener("change", buscarPorExpediente);
+    $("h-nroExp").addEventListener("blur", buscarPorExpediente);
+    $("h-nroExp").addEventListener("keyup", function (ev) { if (ev.key === "Enter") buscarPorExpediente(); });
     $("h-paciente").addEventListener("change", function () {
       this.value = this.value.toUpperCase();
       if (typeof window.rellenarDni === "function") { try { window.rellenarDni("h", true); } catch (e) {} }
