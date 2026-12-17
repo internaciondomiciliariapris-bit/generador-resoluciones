@@ -169,13 +169,27 @@
     $("h-msg").className = "msg"; $("h-msg").textContent = "";
   }
 
-  /* Al abrir la pestaña: si está vacía, trae Expte / paciente / cantidad del Cuadro Comparativo. */
+  /* Al abrir la pestaña trae los datos del expediente que se está generando: primero de la
+     pestaña Audífonos (resolución: Expte, paciente, DNI, cantidad) y, si está vacía, del Cuadro
+     Comparativo. Si el expediente de origen es OTRO que el que está en la nota, se reemplazan
+     todos los datos (es un expediente nuevo); si es el mismo, solo se completan los vacíos. */
   function precargar() {
-    var map = [["h-nroExp", "c-nroExp"], ["h-paciente", "c-paciente"], ["h-cantidad", "c-cantidad"]];
-    map.forEach(function (m) {
-      var dst = $(m[0]), src = $(m[1]);
-      if (dst && src && !dst.value.trim() && src.value.trim()) dst.value = src.value.trim();
-    });
+    var val = function (id) { return ($(id) && String($(id).value || "").trim()) || ""; };
+    var norm = function (t) { return String(t || "").toUpperCase().replace(/\s+/g, ""); };
+    var pre = val("b-nroExp") ? "b" : (val("c-nroExp") ? "c" : "");
+    if (pre) {
+      var src = { nroExp: val(pre + "-nroExp"), paciente: val(pre + "-paciente"), cantidad: val(pre + "-cantidad"), dni: pre === "b" ? val("b-dni") : "" };
+      var otro = norm(src.nroExp) !== norm(val("h-nroExp"));
+      [["h-nroExp", src.nroExp], ["h-paciente", src.paciente], ["h-cantidad", src.cantidad], ["h-dni", src.dni]].forEach(function (m) {
+        var dst = $(m[0]);
+        if (!dst) return;
+        if (otro) dst.value = m[1];
+        else if (!dst.value.trim() && m[1]) dst.value = m[1];
+      });
+      if (otro) { $("h-prev").innerHTML = ""; $("h-zona").style.display = "none"; $("h-msg").className = "msg"; $("h-msg").textContent = ""; }
+    }
+    if ($("h-paciente").value) $("h-paciente").value = $("h-paciente").value.toUpperCase();
+    if ($("h-dni").value && typeof window.fmtDni === "function") $("h-dni").value = window.fmtDni($("h-dni").value);
     if ($("h-paciente").value && !$("h-dni").value && typeof window.rellenarDni === "function") {
       try { window.rellenarDni("h", false); } catch (e) {}
     }
