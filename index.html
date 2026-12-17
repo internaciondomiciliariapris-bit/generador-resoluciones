@@ -6521,7 +6521,18 @@ var MesaJ = (function(){
     anu: BASE.concat([["motivoanu", "Motivo de la anulación"], ["anufecha", "Anulado el"], ["acc", ""]]),
     buscar: BASE_AV.concat([["donde", "Dónde está"], ["oc", "N° OC"], ["plazo", "Plazo"], ["acc", ""]])
   };
+  /* Cada pestaña se parte en DOS bloques: primero 👓 Anteojos y debajo 🎧 Audífonos, con las mismas
+     columnas y datos de siempre. La búsqueda queda en una sola tabla. */
   function tablaVista(k, lista){
+    if(k === "buscar") return tablaVistaBase(k, lista);
+    var ant = lista.filter(function(x){ return (x._m && x._m.tipo) !== "audio"; });
+    var aud = lista.filter(function(x){ return (x._m && x._m.tipo) === "audio"; });
+    var tit = function(ico, nom, n, bg, col){ return '<div style="margin:14px 0 6px;padding:8px 12px;border-radius:8px;background:' + bg + ';color:' + col + ';font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px">' + ico + " " + nom + ' <span style="background:#fff;border-radius:10px;padding:1px 9px;font-size:13px">' + n + "</span></div>"; };
+    var vacio = function(t){ return '<div class="rg-vacio" style="padding:10px 12px">' + t + "</div>"; };
+    return tit("👓", "Anteojos", ant.length, "#dbeafe", "#1e3a8a") + (ant.length ? tablaVistaBase(k, ant) : vacio("No hay anteojos en esta pestaña.")) +
+      tit("🎧", "Audífonos", aud.length, "#ede9fe", "#5b21b6") + (aud.length ? tablaVistaBase(k, aud) : vacio("No hay audífonos en esta pestaña."));
+  }
+  function tablaVistaBase(k, lista){
     var cols = COLS[k];
     var tabla = function(l){ return '<table class="mj-tbl"><thead><tr>' + cols.map(function(c){ return "<th" + (c[0] === "acc" ? ' class="r"' : "") + ">" + c[1] + "</th>"; }).join("") +
       "</tr></thead><tbody>" + l.map(function(x, i){ return filaVista(x, cols, i + 1); }).join("") + "</tbody></table>"; };
