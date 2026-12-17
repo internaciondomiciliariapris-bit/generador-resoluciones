@@ -1126,7 +1126,7 @@
       var db = firebase.firestore(), col = db.collection("genres_mesa");
       var consultas = num
         ? [col.where("num", "==", String(Number(num))).get(), col.where("num", "==", Number(num)).get().catch(function () { return { docs: [] }; })]
-        : [col.where("tipo", "==", "audio").get()];
+        : [col.get()]; // sin número: se busca por nombre en todos los ingresos (son pocos)
       var tomado = String(exp.value || "");
       Promise.all(consultas).then(function (rs) {
         var vistos = {}, c = [];
@@ -1151,7 +1151,8 @@
     $("c-paciente").value = g.paciente;
     if (g.cantidad) { $("c-cantidad").value = g.cantidad; }
     var exp = $("c-nroExp");
-    exp.value = g.expediente || "";
+    // Si el mail no trae número (ej. adjunto "EXPEDIENTE - …" → "-"), el casillero queda vacío
+    exp.value = /\d/.test(String(g.expediente || "")) ? g.expediente : "";
 
     // Reemplazar las filas por una por cada firma que respondió
     var cont = $("c-filas");
