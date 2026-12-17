@@ -1112,6 +1112,37 @@
 
   var _cargadoDesdeMail = null;
 
+  /* Busca en Mesa de Entradas (genres_mesa) el ingreso de audífonos de este paciente y pone el
+     Nº de expediente COMPLETO. Con número en el mail: busca por número y confirma por nombre.
+     Sin número: busca por nombre entre los ingresos de audífonos. Si hay duda, no toca nada. */
+  function completarExpDesdeMesa(g, exp) {
+    try {
+      if (!window.firebase || !firebase.firestore) return;
+      var tokens = function (t) { return normPac(t).split(" ").filter(function (w) { return w.length > 1 && !/^(DE|DEL|LA|LAS|LOS|Y)$/.test(w); }); };
+      var tp = tokens(g.paciente);
+      if (tp.length < 2) return;
+      var coincide = function (m) { var tm = tokens(m.paciente); return tp.every(function (w) { return tm.indexOf(w) >= 0; }) || tm.length > 1 && tm.every(function (w) { return tp.indexOf(w) >= 0; }); };
+      var num = (String(g.expediente || "").match(/\d{1,6}/) || [])[0];
+      var db = firebase.firestore(), col = db.collection("genres_mesa");
+      var consultas = num
+        ? [col.where("num", "==", String(Number(num))).get(), col.where("num", "==", Number(num)).get().catch(function () { return { docs: [] }; })]
+        : [col.where("tipo", "==", "audio").get()];
+      var tomado = String(exp.value || "");
+      Promise.all(consultas).then(function (rs) {
+        var vistos = {}, c = [];
+        rs.forEach(function (q) { q.docs.forEach(function (d) { if (!vistos[d.id]) { vistos[d.id] = 1; c.push(d.data()); } }); });
+        c = c.filter(function (m) { return !m.anulado && m.nroExp && (m.tipo || "audio") === "audio" && coincide(m); });
+        if (!c.length) return;
+        c.sort(function (a, b) { return (b.ingresoMs || 0) - (a.ingresoMs || 0); });
+        var full = String(c[0].nroExp).trim();
+        if (String(exp.value || "") !== tomado) return; // el usuario ya lo tocó: no pisar
+        exp.value = full;
+        try { exp.dispatchEvent(new Event("input", { bubbles: true })); exp.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) {}
+        avisar("📥 Nº de expediente completado con Mesa de Entradas: " + full + ". Revisalo antes de generar.", false);
+      }).catch(function (e) { console.warn("Mesa de entradas (completar expediente):", e); });
+    } catch (e) { console.warn("Mesa de entradas (completar expediente):", e); }
+  }
+
   function cargarEnCuadro(g) {
     if (!g || !g.firmas.length) return;
     _cargadoDesdeMail = g;
@@ -1149,7 +1180,11 @@
       sugerirGanadoraCuandoTermine();
     });
 
-    // El Nº de expediente del mail viene incompleto: dejarlo listo para completar con Tab
+    // El Nº de expediente del mail viene incompleto (solo el número, o nada): se completa con el
+    // ingreso de MESA DE ENTRADAS (genres_mesa) del mismo paciente, ej. 4058 → 4058/412/R/2026.
+    completarExpDesdeMesa(g, exp);
+
+    // Si no se pudo completar, queda listo para completar a mano con Tab
     exp.focus();
     try { exp.setSelectionRange(exp.value.length, exp.value.length); } catch (e) {}
     if (exp.scrollIntoView) exp.scrollIntoView({ behavior: "smooth", block: "center" });
