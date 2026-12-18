@@ -3352,7 +3352,7 @@ var EntCore = (function(){
   /* Un nombre de paciente "válido": no puede ser una frase del trámite ("SOLICITUD DE", "PEDIDO DE
      AUDIFONOS PARA…") ni una dependencia (GERENCIA ADMINISTRATIVA…). Si no es válido, no se toma. */
   var RE_NO_PACIENTE = /\b(SOLICITUD|SOLICITA|PEDIDO|NOTA|EXPEDIENTE|EXPTE|AUDIFONOS?|ANTEOJOS?|LENTES|PRESTACION|GERENCIA|DIRECCION|DEPARTAMENTO|DPTO|DIVISION|PROGRAMA|MINISTERIO|SIPROSA|SECRETARIA|SUBSECRETARIA|COORDINACION|JEFATURA|OFICINA|MESA DE ENTRADAS|HOSPITAL|PRIS)\b/;
-  function nombreValido(s){ var n = normNombre(s); return !!n && palabrasNombre(n).length >= 2 && !RE_NO_PACIENTE.test(n); }
+  function nombreValido(s){ var n = normNombre(s); return !!n && palabrasNombre(n).length >= 2 && (!RE_NO_PACIENTE.test(n) || esEncierro(n)); }
   function combinar(nombreArchivo, texto){
     var a = leerNombreArchivo(nombreArchivo), c = leerContenido(texto), r = {}, alertas = [];
     if(a.paciente && !nombreValido(a.paciente)) a.paciente = "";
@@ -3376,7 +3376,12 @@ var EntCore = (function(){
   // palabra) tiene que estar en los dos. Antes "CARRIZO MARCELA DEL CARMEN" y "LEIVA CLAUDIA DEL CARMEN"
   // daban iguales por "DEL" + "CARMEN".
   var ENLACE = { DE:1, DEL:1, LA:1, LAS:1, LOS:1, Y:1, E:1, VDA:1, VIUDA:1 };
-  function palabrasNombre(s){ return normNombre(s).split(" ").filter(function(w){ return w.length > 1 && !ENLACE[w]; }); }
+  /* Personas en contexto de encierro (internos): la leyenda no es parte del nombre, y un expediente
+     COLECTIVO ("ANTEOJOS PARA PERSONAS EN CONTEXTO DE ENCIERRO") no identifica a nadie: nunca se une por nombre. */
+  var RE_ENCIERRO = /\bCONTEXTO\s+DE\s+ENCIERRO\b|\bPRIVAD[OA]S?\s+DE\s+(?:LA\s+)?LIBERTAD\b/;
+  function esEncierro(s){ return RE_ENCIERRO.test(normNombre(s)); }
+  function esColectivo(s){ return /\bPERSONAS\s+(?:EN|PRIVADAS)\b/.test(normNombre(s)); }
+  function palabrasNombre(s){ return normNombre(s).replace(RE_ENCIERRO, " ").split(" ").filter(function(w){ return w.length > 1 && !ENLACE[w]; }); }
   function mismaPersona(a, b){
     var x = palabrasNombre(a), y = palabrasNombre(b);
     if(!x.length || !y.length) return false;
@@ -3430,7 +3435,7 @@ var EntCore = (function(){
       for(var j = 0; j < grupos.length; j++){
         var h = grupos[j]; if(!h || h === g) continue;
         if(!tiene(h, falta) || tiene(h, falta === "oc" ? "expediente" : "oc")) continue;
-        if(mismaPersona(pac, pacDe(h))) cands.push(j);
+        if(!esColectivo(pac) && !esColectivo(pacDe(h)) && mismaPersona(pac, pacDe(h))) cands.push(j);
       }
       if(cands.length !== 1) continue;
       var hh = grupos[cands[0]];
@@ -3485,7 +3490,7 @@ var EntCore = (function(){
     return m ? { num:soloNum(m[1]), cod:soloNum(m[2]), letra:m[3]||"", anio:m[4]||"" } : null;
   }
   return { normNombre:normNombre, leerNombreArchivo:leerNombreArchivo, leerContenido:leerContenido, combinar:combinar,
-           agrupar:agrupar, mismaPersona:mismaPersona, clave:clave, expedienteTexto:expedienteTexto,
+           agrupar:agrupar, esEncierro:esEncierro, esColectivo:esColectivo, mismaPersona:mismaPersona, clave:clave, expedienteTexto:expedienteTexto,
            partirExpediente:partirExpediente, tipoDe:tipoDe, soloNum:soloNum, nombreValido:nombreValido };
 })();
 if(typeof module !== "undefined" && module.exports) module.exports = EntCore;
@@ -3758,9 +3763,9 @@ if(typeof module !== "undefined" && module.exports) module.exports = EntConsulta
         });
         if(porClave.length) return { rec: porClave[0], porNombre: false };
       }
-      if(d.paciente){
+      if(d.paciente && !C.esColectivo(d.paciente)){
         var porNom = cache.filter(function(r){
-          return C.mismaPersona(r.paciente, d.paciente) && (!d.tipo || !r.tipo || r.tipo === d.tipo) &&
+          return !C.esColectivo(r.paciente) && C.mismaPersona(r.paciente, d.paciente) && (!d.tipo || !r.tipo || r.tipo === d.tipo) &&
                  (d.oc ? !ocsDe(r).length : !r.tieneExp);
         });
         if(porNom.length === 1) return { rec: porNom[0], porNombre: true };
@@ -3834,7 +3839,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = EntConsulta
       if(d.extra && !(rec && rec.extra)) datos.extra = d.extra;
       if(d.cantidad && !(rec && rec.cantidad)) datos.cantidad = d.cantidad;
       var dniLeido = d.dni || (g.items.filter(function(i){ return i.dni; })[0] || {}).dni || "";
-      if(dniLeido && !(rec && rec.dni)){ datos.dni = dniLeido; try{ window.DniPacientes.recordar(datos.paciente, dniLeido); }catch(_){ } }
+      if(dniLeido && !(rec && rec.dni) && !sinDniPaciente(datos.paciente) && !sinDniPaciente(rec && rec.paciente)){ datos.dni = dniLeido; try{ window.DniPacientes.recordar(datos.paciente, dniLeido); }catch(_){ } }
       if(!rec){ datos.creadoMs = Date.now(); datos.creadoTxt = hoyTxt(); datos.origen = "pdf"; }
       // Expediente VIEJO (anterior al sistema de Mesa de Entradas): queda marcado para que mesa no lo ingrese como nuevo.
       if(ingSis){
@@ -4079,7 +4084,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = EntConsulta
         var cands = sinOc.filter(function(a){ return !usados[a._id] && C.clave(a.num, a.cod) && C.clave(a.num, a.cod) === C.clave(b.num, b.cod) && C.mismaPersona(a.paciente, b.paciente); });
         var porNombre = false;
         if(!cands.length){
-          cands = sinOc.filter(function(a){ return !usados[a._id] && C.mismaPersona(a.paciente, b.paciente) && (!a.tipo || !b.tipo || a.tipo === b.tipo); });
+          cands = sinOc.filter(function(a){ return !usados[a._id] && !C.esColectivo(a.paciente) && !C.esColectivo(b.paciente) && C.mismaPersona(a.paciente, b.paciente) && (!a.tipo || !b.tipo || a.tipo === b.tipo); });
           porNombre = true;
         }
         if(cands.length !== 1){ if(cands.length > 1) dudosos.push(b.paciente + " (coincide con " + cands.length + " expedientes)"); continue; }
@@ -6600,7 +6605,7 @@ var MesaJ = (function(){
     var celda = {
       n: nro,
       exp: '<span title="' + esc(tipoTxt(m.tipo)) + '">' + tipoIco(m.tipo) + '</span> <span class="xp">' + esc(m.nroExp) + "</span>",
-      pac: '<span class="pc">' + esc(m.paciente) + '</span> <button type="button" class="mj-lapiz" data-mj="editar" data-id="' + esc(m._id) + '" title="Editar nombre, N° de expediente o teléfono">✏️</button>',
+      pac: (sinDniPaciente(m.paciente) ? '<span title="Contexto de encierro: no lleva DNI">🔒</span> ' : "") + '<span class="pc">' + esc(m.paciente) + '</span> <button type="button" class="mj-lapiz" data-mj="editar" data-id="' + esc(m._id) + '" title="Editar nombre, N° de expediente o teléfono">✏️</button>',
       tipo: tipoIco(m.tipo) + " " + esc(tipoTxt(m.tipo)),
       cargo: esc(m.usuarioNombre || m.usuario || "") + (m.tomadoN ? '<span class="sub">✋ ' + esc(m.tomadoN) + "</span>" : ""),
       ing: fc(m.ingresoTxt),
@@ -6675,7 +6680,7 @@ var MesaJ = (function(){
       '<div class="mj-ico">' + tipoIco(m.tipo) + "</div>" +
       '<div class="mj-main">' +
         '<div class="mj-kick">' + esc(tipoTxt(m.tipo)) + (!m.vistoJorge && ef === "ingresado" ? '<span class="mj-nuevo">NUEVO</span>' : "") + "</div>" +
-        '<div class="mj-tit"><span class="mj-exp">' + esc(m.nroExp) + '</span><span class="mj-pac">' + esc(m.paciente) + "</span></div>" +
+        '<div class="mj-tit"><span class="mj-exp">' + esc(m.nroExp) + '</span><span class="mj-pac">' + (sinDniPaciente(m.paciente) ? "🔒 " : "") + esc(m.paciente) + "</span></div>" +
         '<div class="mj-sem ' + sem.cls + '">' + esc(sem.txt) + (ef === "ingresado" || ef === "trabajo" ? " · vence el " + esc(K.fmtLargo(sit.vence)) : "") + "</div>" +
         '<div class="mj-dato">' + estadoTxt + "<br>Ingresó el " + esc(m.ingresoTxt) + " hs · cargado por " + esc(m.usuarioNombre || m.usuario || "") + (m.telefono ? " · 📞 " + esc(m.telefono) : "") + "</div>" +
         expHtml(m) + docsHtml(m) + obsHtml(m._id) +
@@ -6759,7 +6764,7 @@ var MesaJ = (function(){
         '<div style="background:linear-gradient(120deg,#0f766e,#1a56a0);color:#fff;padding:14px 18px;font-size:18px;font-weight:800">✏️ Editar datos del ingreso</div>' +
         '<div style="padding:14px 18px;display:flex;flex-direction:column;gap:10px;font-size:13px;font-weight:700;color:#334155">' +
           '<label>N° de expediente<input id="mj-ed-exp" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;font-size:15px;text-transform:uppercase"></label>' +
-          '<label>Apellido y nombre (como en el DNI)<input id="mj-ed-pac" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;font-size:15px;text-transform:uppercase"></label>' +
+          '<label>Apellido y nombre (como en el DNI; si es un interno, terminá con CONTEXTO DE ENCIERRO)<input id="mj-ed-pac" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;font-size:15px;text-transform:uppercase"></label>' +
           '<label>Teléfono<input id="mj-ed-tel" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;font-size:15px"></label>' +
           '<div id="mj-ed-msg" style="color:#b91c1c;min-height:16px"></div>' +
           '<div style="display:flex;gap:8px"><button type="button" class="mj-btn mj-gris" id="mj-ed-no" style="flex:1;padding:10px">Cancelar</button><button type="button" class="mj-btn mj-verde" id="mj-ed-si" style="flex:1;padding:10px">💾 Guardar cambios</button></div>' +
@@ -6869,11 +6874,11 @@ var MesaJ = (function(){
       $("mj-oc-junto").checked = false; ocJunto(true);
       ["mj-oc-f-dni", "mj-oc-f-rec"].forEach(function(id){ $(id).value = ""; });
       ocExt = res; marcarExt(); ocCache = null;
-      if(res.dniNro && ocPara && ocPara.m){
+      if(res.dniNro && ocPara && ocPara.m && !sinDniPaciente(ocPara.m.paciente)){   // internos: el DNI no se guarda
         try{ window.DniPacientes.recordar(ocPara.m.paciente, res.dniNro); }catch(_){ }
         if(db && ocPara.m._id && !ocPara.m.dni) db.collection(COL).doc(ocPara.m._id).set({ dni: res.dniNro }, { merge: true }).catch(function(e){ console.warn("DNI (mesa):", e); });
       }
-      ocMsg(true, (!res.dni ? "⚠️ No elegiste hoja de DNI. " : "") + (!res.rec ? "⚠️ No elegiste hoja de receta. " : "") + (($("mj-oc-f-oc").files || []).length ? "✅ Todo listo: tocá 📦 Enviar a mesa (o 👁️ Vista previa para controlar)." : "Ahora falta el paso 1: subí la orden de compra."));
+      ocMsg(true, (!res.dni && !(ocPara && sinDniPaciente(ocPara.m.paciente)) ? "⚠️ No elegiste hoja de DNI. " : "") + (!res.rec ? "⚠️ No elegiste hoja de receta. " : "") + (($("mj-oc-f-oc").files || []).length ? "✅ Todo listo: tocá 📦 Enviar a mesa (o 👁️ Vista previa para controlar)." : "Ahora falta el paso 1: subí la orden de compra."));
     });
   }
   function ocCambio(){
@@ -6943,7 +6948,7 @@ var MesaJ = (function(){
           if(res.oc.ocNro && nro && res.oc.ocNro !== nro) av.push("La OC adjunta es la N° " + res.oc.ocNro + " y escribiste " + nro + ".");
           if(!nro && res.oc.ocNro){ nro = res.oc.ocNro; $("mj-oc-nro").value = nro; }
         } else av.push("No adjuntaste la orden de compra.");
-        if(!res.contenido.dni) av.push("No adjuntaste la copia del DNI.");
+        if(!res.contenido.dni && !(ocPara && sinDniPaciente(ocPara.m.paciente))) av.push("No adjuntaste la copia del DNI.");
         if(!res.contenido.receta) av.push("No adjuntaste la receta.");
         if(av.length && !confirm("⚠️ Revisá antes de enviar:\n\n• " + av.join("\n• ") + "\n\n¿Enviar igual?")){ btn.disabled = false; $("mj-oc-ver").disabled = false; return; }
         await MesaDocs.subir(db, m._id, res, { creadoMs: t.ms, creadoTxt: t.txt, ocNro: nro, nroExp: m.nroExp, paciente: m.paciente }, function(x){ ocMsg(true, "⏳ " + x); });
@@ -7302,7 +7307,8 @@ var MesaJ = (function(){
       '<div class="r">Fecha de ingreso: <b>' + esc(m.ingresoTxt) + " hs</b></div>" +
       '<div class="v"><div>' + (m.ingresoMs && K.situacion(m, feriados).receso ? "Turno de entrega por receso administrativo. " : "Plazo: " + (m.plazo || K.PLAZO) + " días hábiles. ") + "Puede volver a retirar su orden de compra a partir del</div><b>" + esc(K.fmtLargo(vence)) + "</b></div>" +
       (m.hipoacusia === "sin_intervencion" ? '<div class="n" style="border:1px solid #000;padding:2mm;margin-bottom:2mm">Su expediente se envía primero a la <b>referente del Programa de Hipoacusia</b> para su intervención. Por eso el plazo es de ' + (m.plazo || 15) + " días hábiles.</div>" : "") +
-      '<div class="n">Presentarse en <b>Mesa de Entradas del PRIS</b> con su <b>DNI</b> y esta tirilla. Con la orden de compra se dirige al proveedor.</div>' +
+      (sinDniPaciente(m.paciente) ? '<div class="n">Retira en <b>Mesa de Entradas del PRIS</b> el <b>personal autorizado del Servicio Penitenciario</b>, con su <b>credencial</b> y esta tirilla. Con la orden de compra se dirige al proveedor.</div>'
+        : '<div class="n">Presentarse en <b>Mesa de Entradas del PRIS</b> con su <b>DNI</b> y esta tirilla. Con la orden de compra se dirige al proveedor.</div>') +
       '<div class="f">Atendido por: ' + esc(m.usuarioNombre || "Gerencia") + "</div>" +
       "</div></body></html>";
     var f = document.getElementById("mj-print-frame");

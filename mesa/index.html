@@ -54,6 +54,12 @@ button,input,select{font-family:inherit}
 .tipos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tipo{display:flex;align-items:center;justify-content:center;gap:10px;padding:16px 10px;border:2px solid #e2e8f0;border-radius:12px;font-size:17px;font-weight:800;color:#475569;cursor:pointer;background:#f8fafc;user-select:none}
 .tipo input{width:20px;height:20px;accent-color:#1a56a0}
+.f label.enc{display:flex;margin:0;align-items:center;gap:12px;padding:13px 14px;border:2px solid #e2e8f0;border-radius:12px;background:#f8fafc;font-size:16px;font-weight:800;color:#475569;cursor:pointer}
+.enc input{width:22px;height:22px;flex-shrink:0;accent-color:#6d28d9}
+.enc small{display:block;font-size:12.5px;font-weight:600;color:#64748b;margin-top:2px}
+.f label.enc span{color:inherit}
+.f label.enc.on{border-color:#6d28d9;background:#f5f3ff;color:#5b21b6}
+.enc-av{margin-top:6px;padding:8px 11px;border-radius:9px;background:#f5f3ff;border:1.5px solid #ddd6fe;color:#5b21b6;font-size:13px;font-weight:700;line-height:1.45}
 .tipo.on{border-color:#1a56a0;background:#eff6ff;color:#1a56a0}
 .btn{padding:13px 16px;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer}
 .btn:disabled{opacity:.6;cursor:default}
@@ -322,9 +328,21 @@ button,input,select{font-family:inherit}
       <div class="hint">Escribilo <b>de nuevo</b> (no se puede pegar). Si los dos no son iguales, no deja registrar: así se evitan los errores de tipeo.</div>
     </div>
     <div class="f">
+      <label class="enc" id="in-enc-l"><input type="checkbox" id="in-enc" onchange="marcarEncierro()"><span>🔒 Persona en contexto de encierro (Penitenciaría)<small>Tildalo solo si el expediente viene del Servicio Penitenciario. No se pide el DNI.</small></span></label>
+    </div>
+    <div class="f" id="enc-cant" style="display:none">
+      <label>¿Para cuántos internos es el expediente? <span>*</span></label>
+      <div class="tipos" id="in-encs">
+        <label class="tipo" id="en-uno"><input type="radio" name="in-encn" value="uno" onchange="marcarEncierro()"> 👤 Uno solo</label>
+        <label class="tipo" id="en-varios"><input type="radio" name="in-encn" value="varios" onchange="marcarEncierro()"> 👥 Varios</label>
+      </div>
+      <div class="enc-av" id="enc-varios-av" style="display:none">👥 No hace falta escribir nombres: queda registrado como <b>«<span id="enc-tipo">ANTEOJOS</span> PARA PERSONAS EN CONTEXTO DE ENCIERRO»</b>.</div>
+    </div>
+    <div class="f" id="f-pac">
       <label for="in-pac">Apellido y nombre del paciente <span>*</span></label>
       <input type="text" id="in-pac" autocomplete="off" placeholder="Ej. PÉREZ, JUAN CARLOS" style="text-transform:uppercase">
-      <div class="dni-av">🪪 Apellido y nombre <b>COMPLETOS y EXACTAMENTE como figuran en el DNI</b> del paciente (todos los nombres y apellidos, sin abreviar ni sobrenombres). Tené el DNI en la mano al cargarlo.</div>
+      <div class="enc-av" id="enc-av" style="display:none">🔒 Apellido y nombre <b>como figuran en el expediente de SIGEDIG</b>. <b>No escribas el DNI.</b> El sistema le agrega solo «CONTEXTO DE ENCIERRO».</div>
+      <div class="dni-av" id="dni-av">🪪 Apellido y nombre <b>COMPLETOS y EXACTAMENTE como figuran en el DNI</b> del paciente (todos los nombres y apellidos, sin abreviar ni sobrenombres). Tené el DNI en la mano al cargarlo.</div>
     </div>
     <div class="f">
       <label>¿Qué solicita? <span>*</span></label>
@@ -369,7 +387,8 @@ button,input,select{font-family:inherit}
     <div style="padding:14px 20px 18px">
       <div id="rv-mot" class="obs-txt" style="margin-top:0"></div>
       <label>N° de expediente (corregilo si estaba mal)<input id="rv-exp" type="text" autocomplete="off" oninput="this.value=this.value.toUpperCase()"></label>
-      <label>Apellido y nombre del paciente (como figura en el DNI)<input id="rv-pac" type="text" autocomplete="off" oninput="this.value=this.value.toUpperCase()"></label>
+      <label style="display:flex;align-items:center;gap:8px"><input id="rv-enc" type="checkbox" style="width:20px;height:20px;margin:0;flex-shrink:0;accent-color:#6d28d9"> 🔒 Persona en contexto de encierro (sin DNI)</label>
+      <label>Apellido y nombre del paciente (como figura en el DNI; si está en contexto de encierro, como figura en el expediente)<input id="rv-pac" type="text" autocomplete="off" oninput="this.value=this.value.toUpperCase()"></label>
       <label>Teléfono (opcional)<input id="rv-tel" type="text" autocomplete="off" inputmode="tel"></label>
       <label>¿Qué corregiste? (opcional)<input id="rv-nota" type="text" autocomplete="off" placeholder="Ej.: se completó el nombre según DNI"></label>
       <div id="rv-msg" style="margin-top:8px;font-size:13px;font-weight:700;color:#b91c1c"></div>
@@ -549,7 +568,12 @@ var EntCore = (function(){
   // palabra) tiene que estar en los dos. Antes "CARRIZO MARCELA DEL CARMEN" y "LEIVA CLAUDIA DEL CARMEN"
   // daban iguales por "DEL" + "CARMEN".
   var ENLACE = { DE:1, DEL:1, LA:1, LAS:1, LOS:1, Y:1, E:1, VDA:1, VIUDA:1 };
-  function palabrasNombre(s){ return normNombre(s).split(" ").filter(function(w){ return w.length > 1 && !ENLACE[w]; }); }
+  /* Personas en contexto de encierro (internos): la leyenda no es parte del nombre, y un expediente
+     COLECTIVO ("ANTEOJOS PARA PERSONAS EN CONTEXTO DE ENCIERRO") no identifica a nadie: nunca se une por nombre. */
+  var RE_ENCIERRO = /\bCONTEXTO\s+DE\s+ENCIERRO\b|\bPRIVAD[OA]S?\s+DE\s+(?:LA\s+)?LIBERTAD\b/;
+  function esEncierro(s){ return RE_ENCIERRO.test(normNombre(s)); }
+  function esColectivo(s){ return /\bPERSONAS\s+(?:EN|PRIVADAS)\b/.test(normNombre(s)); }
+  function palabrasNombre(s){ return normNombre(s).replace(RE_ENCIERRO, " ").split(" ").filter(function(w){ return w.length > 1 && !ENLACE[w]; }); }
   function mismaPersona(a, b){
     var x = palabrasNombre(a), y = palabrasNombre(b);
     if(!x.length || !y.length) return false;
@@ -603,7 +627,7 @@ var EntCore = (function(){
       for(var j = 0; j < grupos.length; j++){
         var h = grupos[j]; if(!h || h === g) continue;
         if(!tiene(h, falta) || tiene(h, falta === "oc" ? "expediente" : "oc")) continue;
-        if(mismaPersona(pac, pacDe(h))) cands.push(j);
+        if(!esColectivo(pac) && !esColectivo(pacDe(h)) && mismaPersona(pac, pacDe(h))) cands.push(j);
       }
       if(cands.length !== 1) continue;
       var hh = grupos[cands[0]];
@@ -658,7 +682,7 @@ var EntCore = (function(){
     return m ? { num:soloNum(m[1]), cod:soloNum(m[2]), letra:m[3]||"", anio:m[4]||"" } : null;
   }
   return { normNombre:normNombre, leerNombreArchivo:leerNombreArchivo, leerContenido:leerContenido, combinar:combinar,
-           agrupar:agrupar, mismaPersona:mismaPersona, clave:clave, expedienteTexto:expedienteTexto,
+           agrupar:agrupar, esEncierro:esEncierro, esColectivo:esColectivo, mismaPersona:mismaPersona, clave:clave, expedienteTexto:expedienteTexto,
            partirExpediente:partirExpediente, tipoDe:tipoDe, soloNum:soloNum };
 })();
 if(typeof module !== "undefined" && module.exports) module.exports = EntCore;
@@ -1259,7 +1283,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
     ["in-exp", "in-exp2", "in-pac", "in-tel", "ls-q"].forEach(function(id){ var el = $(id); if(el){ el.value = ""; el.classList.remove("falta"); } });
     document.querySelectorAll('input[name="in-tipo"]').forEach(function(x){ x.checked = false; });
     var tp = $("in-tipos"); if(tp) tp.classList.remove("falta");
-    window.marcarTipo();
+    window.marcarTipo(); $("in-enc").checked = false; window.marcarEncierro();
     var m = $("in-msg"); if(m){ m.className = "msg"; m.innerHTML = ""; }
   }
   // Si el navegador restaura la página desde su memoria (botón Atrás), también se limpia.
@@ -1670,7 +1694,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
     rvId = id;
     $("rv-tit").textContent = "Corregido: " + m.nroExp;
     $("rv-mot").textContent = "Jorge pidió: " + (m.devueltoMotivo || "");
-    $("rv-exp").value = m.nroExp || ""; $("rv-pac").value = m.paciente || ""; $("rv-tel").value = m.telefono || ""; $("rv-nota").value = ""; $("rv-msg").textContent = "";
+    $("rv-exp").value = m.nroExp || ""; $("rv-pac").value = m.paciente || ""; $("rv-enc").checked = esEnc(m); $("rv-tel").value = m.telefono || ""; $("rv-nota").value = ""; $("rv-msg").textContent = "";
     $("rv-ok").disabled = false;
     var hipoDev = esDevHipo(m);
     $("rv-tit").textContent = hipoDev ? "Girado al Programa de Hipoacusia: " + m.nroExp : "Corregido: " + m.nroExp;
@@ -1685,6 +1709,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
     var m = porId(rvId); if(!m) return window.cerrarReenvio();
     var pac = $("rv-pac").value.trim().replace(/\s+/g, " ").toUpperCase(), tel = $("rv-tel").value.trim(), nota = $("rv-nota").value.trim();
     if(pac.split(" ").length < 2){ $("rv-msg").textContent = "Escribí apellido y nombre completos, como figuran en el DNI."; return; }
+    if($("rv-enc").checked) pac = nombreEncierro(pac);
     var exp = $("rv-exp").value.trim().toUpperCase().replace(/\s+/g, "");
     if(!RE_EXP_COMPLETO.test(exp)){ $("rv-msg").textContent = "El N° de expediente tiene que estar completo, por ejemplo 8871/410/U/2026."; return; }
     var pe = C.partirExpediente(exp), ke = C.clave(pe.num, pe.cod);
@@ -1704,7 +1729,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
     $("rv-ok").disabled = true;
     try{
       var datos = {
-        estado: "ingresado", paciente: pac, telefono: tel, nroExp: exp, num: pe.num, cod: pe.cod, letra: pe.letra || "", anio: pe.anio || "", pausaDias: (Number(m.pausaDias) || 0) + p, devueltoMs: null,
+        estado: "ingresado", paciente: pac, encierro: C.esEncierro(pac), telefono: tel, nroExp: exp, num: pe.num, cod: pe.cod, letra: pe.letra || "", anio: pe.anio || "", pausaDias: (Number(m.pausaDias) || 0) + p, devueltoMs: null,
         reenviadoMs: t.ms, reenviadoTxt: t.txt, reenviadoPor: usuario.n, reenviadoNota: nota, vistoJorge: false,
         historial: firebase.firestore.FieldValue.arrayUnion(t.txt + (hipoDev ? " · Girado al Programa de Hipoacusia por " : " · Corregido y reenviado a Jorge por ") + usuario.n +
           (cambios.length ? " (" + cambios.join("; ") + ")" : "") + (nota ? " — " + nota : "") + (p ? " · plazo corrido " + K.dh(p) : " · sin corrimiento de plazo"))
@@ -1762,6 +1787,32 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
   window.marcarTipo = function(){
     var v = tipoElegido();
     $("tp-anteojos").classList.toggle("on", v === "anteojos"); $("tp-audio").classList.toggle("on", v === "audio");
+    $("enc-tipo").textContent = v === "audio" ? "AUDÍFONOS" : "ANTEOJOS";
+  };
+  /* ---------- Personas en contexto de encierro (pedido de Jorge, 18/12/2026) ----------
+     No se pide ni se guarda el DNI. Un interno: «APELLIDO, NOMBRE (CONTEXTO DE ENCIERRO)».
+     Varios: «ANTEOJOS PARA PERSONAS EN CONTEXTO DE ENCIERRO». El generador reconoce esa leyenda
+     y no pide ni imprime el DNI en la resolución. */
+  var LEY_ENC = "CONTEXTO DE ENCIERRO";
+  function esEnc(m){ return !!m && C.esEncierro(m.paciente || ""); }
+  function encierroCant(){ var x = document.querySelector('input[name="in-encn"]:checked'); return x ? x.value : ""; }
+  function nombreEncierro(pac){
+    pac = String(pac || "").trim().replace(/\s+/g, " ");
+    if(!pac || C.esEncierro(pac)) return pac;
+    if(pac.indexOf(",") < 0){ var w = pac.split(" "); if(w.length > 1) pac = w[0] + ", " + w.slice(1).join(" "); }
+    return pac.replace(/\s*,\s*/, ", ") + " (" + LEY_ENC + ")";
+  }
+  window.marcarEncierro = function(){
+    var on = $("in-enc").checked;
+    if(!on) document.querySelectorAll('input[name="in-encn"]').forEach(function(x){ x.checked = false; });
+    var n = encierroCant(), varios = on && n === "varios";
+    $("in-enc-l").classList.toggle("on", on);
+    $("enc-cant").style.display = on ? "" : "none";
+    $("en-uno").classList.toggle("on", n === "uno"); $("en-varios").classList.toggle("on", n === "varios");
+    $("enc-varios-av").style.display = varios ? "" : "none";
+    $("f-pac").style.display = varios ? "none" : "";
+    $("dni-av").style.display = on ? "none" : ""; $("enc-av").style.display = on ? "" : "none";
+    $("in-encs").classList.remove("falta");
   };
   function tipoElegido(){ var r = document.querySelector('input[name="in-tipo"]:checked'); return r ? r.value : ""; }
   function msg(cls, html){
@@ -1893,6 +1944,12 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
         "</ul>" +
         '<label class="val-chk"><input type="checkbox" id="imp-chk"> <span><b>Sí, estoy por entregar la orden de compra al paciente</b>, que está presente en mesa.</span></label>',
         '<button type="button" class="val-no" id="imp-no">✖ No, todavía no</button><button type="button" class="val-ok" id="imp-si" disabled>🖨️ Imprimir y registrar la entrega</button>');
+      if(esEnc(m)){   // contexto de encierro: retira el personal penitenciario, no el paciente
+        [$("val-tit"), $("val-sub"), $("val-body")].forEach(function(n0){ if(!n0) return;
+          var w = document.createTreeWalker(n0, NodeFilter.SHOW_TEXT), x;
+          while((x = w.nextNode())) x.nodeValue = x.nodeValue.replace(/el paciente está presente/g, "el personal penitenciario está presente").replace(/al paciente/g, "al personal penitenciario");
+        });
+      }
       var chk = $("imp-chk"), si = $("imp-si"), no = $("imp-no");
       chk.onchange = function(){ si.disabled = !chk.checked; };
       si.onclick = function(){ if(!chk.checked) return; cerrarVentana(); resolve(true); };
@@ -1968,6 +2025,22 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
     });
     return out;
   }
+  /* Contexto de encierro: se controla contra el expediente, no contra el DNI. */
+  function ventanaEncierro(pac, expTxt, tipo){
+    return new Promise(function(resolve){
+      abrirVentana("violeta", "🔒", "Contexto de encierro: verificá con el expediente", "En estos casos NO se usa el DNI.",
+        '<div class="val-dato">Así va a quedar registrado:</div>' +
+        '<div class="val-nom">' + esc(pac) + "</div>" +
+        '<div class="val-dato">Expte. <b>' + esc(expTxt) + "</b> · " + tipoIco(tipo) + " " + esc(tipoTxt(tipo)) + "</div>" +
+        '<label class="val-chk"><input type="checkbox" id="val-enc-chk"> Lo comparé con el expediente en SIGEDIG y los datos coinciden.</label>',
+        '<button type="button" class="val-no" id="val-corregir">✏️ Corregir</button><button type="button" class="val-ok" id="val-confirmar" disabled>✅ Confirmar y registrar</button>');
+      var chk = $("val-enc-chk"), ok = $("val-confirmar"), no = $("val-corregir");
+      chk.onchange = function(){ ok.disabled = !chk.checked; };
+      ok.onclick = function(){ if(!chk.checked) return; cerrarVentana(); resolve(true); };
+      no.onclick = function(){ cerrarVentana(); resolve(false); };
+      setTimeout(function(){ chk.focus(); }, 30);
+    });
+  }
   function ventanaDni(pac, expTxt, tipo){
     return new Promise(function(resolve){
       abrirVentana("azul", "🪪", "Verificá con el DNI del paciente", "El apellido y nombre tiene que ser EXACTAMENTE el del DNI.",
@@ -1992,7 +2065,9 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
   /* ---------- Nuevo ingreso ---------- */
   /* Mismo paciente: todas las palabras del nombre más corto están en el más largo (ALBORNOZ FATIMA = ALBORNOZ FATIMA SOLEDAD). */
   function mismoPaciente(a, b){
-    var x = C.normNombre(a).split(" ").filter(Boolean), y = C.normNombre(b).split(" ").filter(Boolean);
+    if(C.esColectivo(a) || C.esColectivo(b)) return false;   // expediente para varios internos: no es un paciente
+    var sinLey = function(s){ return C.normNombre(s).replace(/\b(PROGRAMA )?CONTEXTO DE ENCIERRO\b/, " ").split(" ").filter(Boolean); };
+    var x = sinLey(a), y = sinLey(b);
     if(x.length < 2 || y.length < 2) return false;
     var corto = x.length <= y.length ? x : y, largo = corto === x ? y : x;
     return corto.every(function(w){ return largo.indexOf(w) >= 0; });
@@ -2036,19 +2111,26 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
     var expTxt = $("in-exp").value.trim().toUpperCase().replace(/\s+/g, "");
     var pac = $("in-pac").value.trim().replace(/\s+/g, " ").toUpperCase();
     var tipo = tipoElegido(), tel = $("in-tel").value.trim();
+    var enc = $("in-enc").checked, encN = encierroCant();
+    if(enc && encN === "varios") pac = (tipo === "audio" ? "AUDIFONOS" : "ANTEOJOS") + " PARA PERSONAS EN " + LEY_ENC;
     var p = C.partirExpediente(expTxt);
     // ---- Datos OBLIGATORIOS: expediente completo (con letra y año), apellido y nombre completos, anteojos/audífonos ----
     var faltan = faltantesIngreso(expTxt, pac, tipo);
+    if(enc && !encN) faltan.push({ campo: "in-encs", txt: "<b>Contexto de encierro</b>: marcá si el expediente es para <b>uno solo</b> o para <b>varios</b> internos." });
+    if(enc) faltan.forEach(function(x){ x.txt = x.txt.replace("como figuran en el DNI", "como figuran en el expediente"); });
     var exp2 = $("in-exp2").value.trim().toUpperCase().replace(/\s+/g, "");
     if(!exp2) faltan.push({ campo: "in-exp2", txt: "<b>Repetí el N° de expediente</b>: está vacío. Escribilo de nuevo mirando el expediente." });
     else if(exp2 !== expTxt) faltan.push({ campo: "in-exp2", txt: "<b>Los dos N° de expediente no coinciden</b>: escribiste <b>" + esc(expTxt) + "</b> y <b>" + esc(exp2) + "</b>. Mirá bien el expediente en SIGEDIG y corregí el que esté mal." });
     marcarFaltantes(faltan);
+    $("in-encs").classList.toggle("falta", faltan.some(function(x){ return x.campo === "in-encs"; }));
     $("in-exp2").classList.toggle("falta", faltan.some(function(x){ return x.campo === "in-exp2"; }));
     if(faltan.length){
       msg("er", "⛔ Faltan datos obligatorios. Completalos para poder registrar el ingreso.");
       ventanaFaltan(faltan);
       return;
     }
+    if(enc) pac = nombreEncierro(pac);
+    enc = enc || C.esEncierro(pac);
     if(estado.mesa !== "ok"){ msg("er", "Todavía no hay conexión con la base. Esperá unos segundos y probá de nuevo."); return; }
     var k = C.clave(p.num, p.cod);
     var dup = mesa.filter(function(m){ return claveDe(m) === k && (!p.anio || !m.anio || String(m.anio) === p.anio); })[0];
@@ -2077,8 +2159,8 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
       ventanaYaExiste({ r: r, nro: r.nroExp || expTxt }); return;
     }
     // ---- Apellido y nombre como en el DNI: se confirma en una ventana antes de guardar (recién cuando se sabe que el expediente se puede ingresar) ----
-    var okDni = await ventanaDni(pac, expTxt, tipo);
-    if(!okDni){ msg("av", "Revisá el apellido y nombre con el DNI del paciente y volvé a tocar <b>Registrar</b>."); $("in-pac").focus(); return; }
+    var okDni = await (enc ? ventanaEncierro(pac, expTxt, tipo) : ventanaDni(pac, expTxt, tipo));
+    if(!okDni){ msg("av", "Revisá " + (enc ? "los datos con el expediente de SIGEDIG" : "el apellido y nombre con el DNI del paciente") + " y volvé a tocar <b>Registrar</b>."); $("in-pac").focus(); return; }
     // ---- Audífonos: intervención del Programa de Hipoacusia (define el plazo: 10 o 15 días hábiles) ----
     var hipo = null;
     if(tipo === "audio"){
@@ -2098,10 +2180,11 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
         historial: [t.txt + " · Ingreso cargado por " + usuario.n +
           (hipo === "si" ? " — con intervención del Programa de Hipoacusia (10 días hábiles)" : hipo === "no" ? " — SIN intervención del Programa de Hipoacusia (" + PLAZO_SIN_HIPO + " días hábiles)" : "")]
       };
+      if(enc){ doc.encierro = true; doc.historial[0] += " — persona(s) en contexto de encierro (sin DNI)"; }
       if(hipo){ doc.hipoacusia = hipo === "si" ? "intervenido" : "sin_intervencion"; doc.hipoRevisadoPor = usuario.n; doc.hipoRevisadoTxt = t.txt; }
       var id = ("m_" + p.num + "_" + p.cod + "_" + anio).replace(/[\/#\?\[\]\*\.]+/g, "_");
       await db.collection(COL).doc(id).set(doc);
-      $("in-exp").value = ""; $("in-exp2").value = ""; $("in-pac").value = ""; $("in-tel").value = "";
+      $("in-exp").value = ""; $("in-exp2").value = ""; $("in-pac").value = ""; $("in-tel").value = ""; $("in-enc").checked = false; window.marcarEncierro();
       document.querySelectorAll('input[name="in-tipo"]').forEach(function(x){ x.checked = false; }); window.marcarTipo();
       msg("ok", "✅ Ingreso registrado: <b>" + esc(expTxt) + "</b> — " + esc(pac) + " (" + tipoTxt(tipo) + ").<br>Vuelve a retirar la orden de compra a partir del <b>" + esc(K.fmtLargo(vence)) + "</b>. Imprimiendo la tirilla…");
       imprimirTirilla(Object.assign({ _id: id }, doc));
@@ -2131,7 +2214,8 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
       '<div class="r">Fecha de ingreso: <b>' + esc(m.ingresoTxt) + " hs</b></div>" +
       '<div class="v"><div>' + (m.ingresoMs && K.situacion(m, feriados).receso ? "Turno de entrega por receso administrativo. " : "Plazo: " + (m.plazo || K.PLAZO) + " días hábiles. ") + "Puede volver a retirar su orden de compra a partir del</div><b>" + esc(K.fmtLargo(vence)) + "</b></div>" +
       (m.hipoacusia === "sin_intervencion" ? '<div class="n" style="border:1px solid #000;padding:2mm;margin-bottom:2mm">Su expediente se envía primero a la <b>referente del Programa de Hipoacusia</b> para su intervención. Por eso el plazo es de ' + (m.plazo || PLAZO_SIN_HIPO) + " días hábiles.</div>" : "") +
-      '<div class="n">Presentarse en <b>Mesa de Entradas del PRIS</b> con su <b>DNI</b> y esta tirilla. Con la orden de compra se dirige al proveedor.</div>' +
+      (esEnc(m) ? '<div class="n">Retira en <b>Mesa de Entradas del PRIS</b> el <b>personal autorizado del Servicio Penitenciario</b>, con su <b>credencial</b> y esta tirilla. Con la orden de compra se dirige al proveedor.</div>'
+        : '<div class="n">Presentarse en <b>Mesa de Entradas del PRIS</b> con su <b>DNI</b> y esta tirilla. Con la orden de compra se dirige al proveedor.</div>') +
       '<div class="f">Atendido por: ' + esc(m.usuarioNombre || "") + "</div>" +
       "</div></body></html>";
     var f = $("print-frame"), w = f.contentWindow, d = w.document;
@@ -2158,6 +2242,8 @@ if(typeof module !== "undefined" && module.exports) module.exports = MesaCal;
     var n = waNumero(m.telefono); if(!n) return "";
     var txt = "Hola " + m.paciente + ". Le informamos desde el PRIS (Programa Integrado de Salud) que su orden de compra de " +
       tipoTxt(m.tipo).toLowerCase() + (ocTxt ? " N° " + ocTxt : "") + " (Expte. " + m.nroExp + ") ya está lista para retirar en Mesa de Entradas. Presentarse con DNI. Muchas gracias.";
+    if(esEnc(m)) txt = "Buenos días. Le informamos desde el PRIS (Programa Integrado de Salud) que la orden de compra de " +
+      tipoTxt(m.tipo).toLowerCase() + (ocTxt ? " N° " + ocTxt : "") + " (Expte. " + m.nroExp + ") ya está lista para retirar en Mesa de Entradas. Retira el personal autorizado del Servicio Penitenciario, con su credencial. Muchas gracias.";
     return "https://wa.me/" + n + "?text=" + encodeURIComponent(txt);
   }
 
