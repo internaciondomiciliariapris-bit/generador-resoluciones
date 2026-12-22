@@ -1099,7 +1099,7 @@ function renderPrevia(p){
       <tr><td>${p.firmaGanadora}</td><td>Audifonos</td><td><span contenteditable="true" data-f="cantidad">${p.cantidad}</span></td><td><span contenteditable="true" data-f="precioUnit">${puA}</span></td><td><span contenteditable="true" data-f="precioTotal">${ptA}</span></td></tr>
       <tr><td colspan="4">TOTAL</td><td>${ptA}</td></tr></tbody></table>`;
     html+=`<div class="doc-art"><span class="doc-art-label">ARTICULO 2º:</span> Autorizar la compra al proveedor <strong>${p.firmaGanadora}</strong>, por el importe de <strong><span contenteditable="true" data-f="importe">${ptA}</span> (<span contenteditable="true" data-f="importeLetras">${p.importeLetras}</span>)</strong>, y posterior emisión de la orden de pago respectiva.</div>`;
-    html+=`<div class="doc-art"><span class="doc-art-label">ARTICULO 3º:</span> Imputar la erogación por un importe total de <strong>${ptA} (${p.importeLetras})</strong>, y posterior emisión de la orden de pago respectiva, a la Jurisdicción 67, Unidad de Organización 965-Recursos disponibles con los que cuenta el servicio-Finalidad/Función 314, Programa 19, Act. /Ob. 01 - Partida 200 – <strong>Subpartida 297</strong>, con cargo al <strong>Presupuesto 2026</strong>.-</div>`;
+    html+=`<div class="doc-art"><span class="doc-art-label">ARTICULO 3º:</span> Imputar la erogación por un importe total de <strong>${ptA} (${p.importeLetras})</strong>, y posterior emisión de la orden de pago respectiva, a la Jurisdicción 67, Unidad de Organización 965-Recursos disponibles con los que cuenta el servicio-Finalidad/Función 314, Programa 19, Act. /Ob. 01 - Partida 200 – <strong>Subpartida 297</strong> – Fuente de financiamiento Nº 10 – Recursos Tesoro General de la Provincia, con cargo al <strong>Presupuesto 2026</strong>.-</div>`;
   }
 
   html+=`<div class="doc-art"><span class="doc-art-label">ARTICULO 4º:</span> Pase al Honorable Tribunal de Cuentas (Delegación SI.PRO.SA.) para su control de LEY.</div>`;
@@ -1375,7 +1375,7 @@ function construirHtmlResolucionBase(p, saltoAntesArt1) {
     body += tabla(p.firmaGanadora, "Audífonos", p.cantidad, puA, ptA);
     body += saltoAntesArt1 ? '' : '<div id="fin-hoja1"></div><div class="salto">' + encabezado + '</div>';
     body += '<p class="art"><span class="art-l">ARTICULO 2º</span>: Autorizar la compra al proveedor <b>' + esc(p.firmaGanadora) + '</b>, por el importe de <b>' + esc(ptA) + '</b> (' + esc(p.importeLetras) + '), y posterior emisión de la orden de pago respectiva.</p>';
-    body += imputacion(ptA, '(' + esc(p.importeLetras) + ')', "297", "");
+    body += imputacion(ptA, '(' + esc(p.importeLetras) + ')', "297", " – Fuente de financiamiento Nº 10 – Recursos Tesoro General de la Provincia");
   }
 
   body += '<p class="art" style="margin-top:14pt;"><span class="art-l">ARTICULO 4º:</span> Pase al Honorable Tribunal de Cuentas (Delegación SI.PRO.SA.) para su control de LEY.</p>';
