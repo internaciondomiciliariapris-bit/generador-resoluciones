@@ -169,17 +169,54 @@
     $("h-msg").className = "msg"; $("h-msg").textContent = "";
   }
 
-  /* Al abrir la pestaña trae los datos del expediente que se está generando: primero de la
-     pestaña Audífonos (resolución: Expte, paciente, DNI, cantidad) y, si está vacía, del Cuadro
-     Comparativo. Si el expediente de origen es OTRO que el que está en la nota, se reemplazan
-     todos los datos (es un expediente nuevo); si es el mismo, solo se completan los vacíos. */
+  /* Último expediente de audífonos trabajado en las otras etapas (Cuadro Comparativo, Audífonos,
+     Nota de afectación o resolución generada desde «En proceso»). Se recuerda en este navegador
+     durante el día, así no se pierde si la página se actualiza sola o los formularios se vacían. */
+  var ULTIMO_KEY = "htc_ultimo_expediente", ETAPAS = ["c", "b", "af"], _visto = {}, _aplicado = 0, _ultimo = null;
+  function valDe(id) { return ($(id) && String($(id).value || "").trim()) || ""; }
+  function normExp(t) { return String(t || "").toUpperCase().replace(/\s+/g, ""); }
+  function anotar(r, generado) {
+    if (!r || !normExp(r.nroExp)) return;
+    var ant = leerUltimo(), mismo = ant && normExp(ant.nroExp) === normExp(r.nroExp);
+    _ultimo = {
+      nroExp: String(r.nroExp).trim(),
+      paciente: r.paciente || (mismo && ant.paciente) || "", cantidad: String(r.cantidad || (mismo && ant.cantidad) || ""),
+      dni: r.dni || (mismo && ant.dni) || "", ms: (mismo && !generado) ? ant.ms : Date.now()
+    };
+    try { localStorage.setItem(ULTIMO_KEY, JSON.stringify(_ultimo)); } catch (e) {}
+  }
+  function leerUltimo() {
+    var u = _ultimo;
+    try { u = JSON.parse(localStorage.getItem(ULTIMO_KEY) || "null") || u; } catch (e) {}
+    return u && u.nroExp && new Date(u.ms).toDateString() === new Date().toDateString() ? u : null;
+  }
+  function deEtapa(pre) {
+    return { nroExp: valDe(pre + "-nroExp"), paciente: valDe(pre + "-paciente"), cantidad: valDe(pre + "-cantidad"), dni: valDe(pre + "-dni") };
+  }
+  // Anota la etapa cuyo Nº de expediente cambió desde la última vez que se miró.
+  function detectar() {
+    ETAPAS.forEach(function (pre) {
+      var r = deEtapa(pre), k = normExp(r.nroExp);
+      if (k && k !== _visto[pre]) anotar(r);
+      _visto[pre] = k;
+    });
+  }
+
+  /* Al abrir la pestaña trae los datos del último expediente trabajado. Si es OTRO que el que está
+     en la nota, se reemplazan todos los datos (es un expediente nuevo); si es el mismo, solo se
+     completan los vacíos. Un expediente escrito a mano acá no se pisa hasta que haya uno nuevo. */
   function precargar() {
-    var val = function (id) { return ($(id) && String($(id).value || "").trim()) || ""; };
-    var norm = function (t) { return String(t || "").toUpperCase().replace(/\s+/g, ""); };
-    var pre = val("b-nroExp") ? "b" : (val("c-nroExp") ? "c" : "");
-    if (pre) {
-      var src = { nroExp: val(pre + "-nroExp"), paciente: val(pre + "-paciente"), cantidad: val(pre + "-cantidad"), dni: pre === "b" ? val("b-dni") : "" };
-      var otro = norm(src.nroExp) !== norm(val("h-nroExp"));
+    detectar();
+    var src = leerUltimo(), actual = normExp(valDe("h-nroExp"));
+    if (src && (!actual || actual === normExp(src.nroExp) || src.ms !== _aplicado)) {
+      _aplicado = src.ms;
+      // Completa con lo que haya en pantalla de ese mismo expediente
+      ["b", "c", "af"].forEach(function (pre) {
+        var e = deEtapa(pre);
+        if (normExp(e.nroExp) !== normExp(src.nroExp)) return;
+        ["paciente", "cantidad", "dni"].forEach(function (k) { if (!src[k] && e[k]) src[k] = e[k]; });
+      });
+      var otro = normExp(src.nroExp) !== actual;
       [["h-nroExp", src.nroExp], ["h-paciente", src.paciente], ["h-cantidad", src.cantidad], ["h-dni", src.dni]].forEach(function (m) {
         var dst = $(m[0]);
         if (!dst) return;
@@ -285,6 +322,22 @@
     $("h-pdf").addEventListener("click", descargar);
     $("h-limpiar").addEventListener("click", limpiar);
 
+    // Recuerda el expediente de las otras etapas
+    document.addEventListener("change", function (ev) {
+      if (ev.target && /^(b|c|af)-/.test(ev.target.id || "")) setTimeout(detectar, 0);
+    });
+    window.addEventListener("pagehide", detectar);
+    ["af-ver", "af-word", "af-pdf"].forEach(function (id) {
+      document.addEventListener("click", function (ev) { if (ev.target && ev.target.id === id) anotar(deEtapa("af"), true); });
+    });
+    var registrar = window.registrarExpediente;
+    if (typeof registrar === "function") {
+      window.registrarExpediente = function (p) {
+        try { if (p && p.tipo === "audio") anotar(p, true); } catch (e) {}
+        return registrar.apply(this, arguments);
+      };
+    }
+
     // Extiende cambiarTab (definido por comparativo.js) para mostrar/ocultar este panel.
     var previo = window.cambiarTab;
     window.cambiarTab = function (destino) {
@@ -294,7 +347,7 @@
       ["anteojos", "audio", "listado", "comparativo", "htc"].forEach(function (n) {
         var p = $("panel-" + n); if (p) p.classList.toggle("active", n === destino);
       });
-      if (destino === "htc") precargar();
+      if (destino === "htc") precargar(); else detectar();
     };
   }
 
